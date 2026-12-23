@@ -1,26 +1,20 @@
 {
-  "version": "1.8.0",
-  "tag": "v1.8.0",
-  "publishedAt": "2026-10-18T17:05:18.000Z",
-  "releaseUrl": "https://github.com/farookhridoy/tavrix/releases/tag/v1.8.0",
+  "version": "1.9.0",
+  "tag": "v1.9.0",
+  "publishedAt": "2026-12-23T16:17:44.000Z",
+  "releaseUrl": "https://github.com/farookhridoy/tavrix/releases/tag/v1.9.0",
   "downloads": {
     "arm64": {
-      "name": "Tavrix-1.8.0-arm64.dmg",
-      "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.8.0/Tavrix-1.8.0-arm64.dmg",
-      "bytes": 90743464,
-      "sha256": "103a3f4eb006a996c4804960317eb25041456de5f083056fae1583843245450f"
+      "name": "Tavrix-1.9.0-arm64.dmg",
+      "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.9.0/Tavrix-1.9.0-arm64.dmg",
+      "bytes": 90813204,
+      "sha256": "37fac3cb4182ca17ff091855a472fa4c98fcab17395c075abe38fb9d411df8a3"
     },
     "x64": {
-      "name": "Tavrix-1.8.0-x64.dmg",
-      "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.8.0/Tavrix-1.8.0-x64.dmg",
-      "bytes": 102071968,
-      "sha256": "4b0b78064f9fa77d926fd2729d9ddf8419b92e51ca20d4a36c8059958806e71c"
-    },
-    "windows": {
-      "name": "Tavrix-1.8.0-x64.exe",
-      "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.8.0/Tavrix-1.8.0-x64.exe",
-      "bytes": 106301514,
-      "sha256": "36f0120d1b206542ef5bf29014a4eb4465cf1af0b52347ed651a11cccef3fc43"
+      "name": "Tavrix-1.9.0-x64.dmg",
+      "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.9.0/Tavrix-1.9.0-x64.dmg",
+      "bytes": 102166492,
+      "sha256": "bdf881e36e54460b6f40f746dc488b5a636307b4d5b92a9b470645dff7a2dfd8"
     }
   }
 }
