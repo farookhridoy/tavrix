@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, statSync, symlinkSync, lstatSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Session } from './ssh';
@@ -201,6 +201,48 @@ test('fast paths return exactly the same data: parallel file reads and pipelined
     assert.deepEqual(await s.list(`${root}/many/zz-sub`), [], 'an empty folder');
     await assert.rejects(s.list(`${root}/nope`));
   } finally {
+    await s.remove(root).catch(() => {});
+    s.close();
+  }
+});
+
+test('saving replaces the file atomically and keeps its mode and symlinks', { skip }, async () => {
+  const [host, port, username, privateKeyPath] = (target as string).split(':');
+  const s = new Session();
+  await s.connect({ host, port: Number(port), username, privateKeyPath }, async () => true);
+  const root = `${await s.realpath('.')}/tavrix-save-${process.pid}`;
+  try {
+    await s.mkdir(root);
+    const file = `${root}/a.sh`;
+    await s.writeFile(file, 'one');
+    await s.chmod(file, 0o750);
+    // The server is on this machine in the documented setup, so the inode and the link can be checked directly.
+    const before = statSync(file).ino;
+    await s.writeFile(file, 'two, longer');
+    assert.equal(await s.readFile(file), 'two, longer');
+    assert.equal(statSync(file).mode & 0o777, 0o750);
+    assert.notEqual(statSync(file).ino, before, 'written to a new file and renamed');
+
+    symlinkSync(file, `${root}/link`);
+    await s.writeFile(`${root}/link`, 'through the link');
+    assert.ok(lstatSync(`${root}/link`).isSymbolicLink(), 'the link is still a link');
+    assert.equal(readFileSync(file, 'utf8'), 'through the link');
+
+    await s.writeFile(file, '');
+    assert.equal(readFileSync(file, 'utf8'), '');
+
+    chmodSync(file, 0o400);
+    await assert.rejects(s.writeFile(file, 'must not happen'), /[Pp]ermission/);
+    assert.equal(readFileSync(file, 'utf8'), '');
+    chmodSync(file, 0o750);
+
+    chmodSync(root, 0o500); // no new files here, so the existing file is written in place
+    await s.writeFile(file, 'in place');
+    assert.equal(readFileSync(file, 'utf8'), 'in place');
+    chmodSync(root, 0o755);
+    assert.deepEqual((await s.list(root)).map((e) => e.name).sort(), ['a.sh', 'link'], 'no temporary files left');
+  } finally {
+    chmodSync(root, 0o755);
     await s.remove(root).catch(() => {});
     s.close();
   }

@@ -3,6 +3,7 @@ import type { AuthHandlerMiddleware } from 'ssh2';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { promises as fsp } from 'node:fs';
+import { StringDecoder } from 'node:string_decoder';
 import { posix, join as pathJoin, basename } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Duplex } from 'node:stream';
@@ -314,7 +315,13 @@ export class Session {
         if (!last) this.jumpClients.push(client);
         try {
           const sock = via ? await this.openChannel(via, hop.req) : undefined;
-          await connectClient(client, hop.req, hop.verify, sock, last ? promptSecret : undefined);
+          // A jump host may ask for a password too; say which server is asking.
+          const ask: SecretPrompt | undefined =
+            promptSecret && !last ? (q) => promptSecret({ ...q, label: `${q.label} (jump host ${hop.req.username}@${hop.req.host})` }) : promptSecret;
+          await connectClient(client, hop.req, hop.verify, sock, ask);
+          // Send keystrokes and pastes at once, as OpenSSH does for interactive sessions. ssh2 leaves Nagle's algorithm on,
+          // which can hold the last part of a paste until the server acknowledges the part before it.
+          client.setNoDelay(true);
         } catch (err) {
           throw last ? err : new JumpHostError(hop.req, err);
         }
@@ -349,7 +356,9 @@ export class Session {
         const id = randomUUID();
         this.shells.set(id, stream);
         stream.on('error', () => {}); // the channel's 'close' event reports the end
-        stream.on('data', (d: Buffer) => onData(id, d.toString('utf8')));
+        // A character can be split between two packets, so decode the stream as a whole, not packet by packet.
+        const decoder = new StringDecoder('utf8');
+        stream.on('data', (d: Buffer) => onData(id, decoder.write(d)));
         stream.on('close', () => {
           this.shells.delete(id);
           onClose(id);
@@ -659,11 +668,59 @@ export class Session {
     return (await this.openText(path)).content;
   }
 
+  /**
+   * Replace a file without ever leaving it half written: write a temporary file next to it, then rename it over the original,
+   * so a dropped connection or a full disk keeps the old content. Where that would change what the file is (another owner or
+   * group) or cannot be done (read-only folder, no atomic rename on the server), the file is written in place instead.
+   */
   async writeFile(path: string, content: string): Promise<void> {
-    const s = await this.sftp();
-    return new Promise((resolve, reject) => {
-      s.writeFile(path, Buffer.from(content, 'utf8'), (e) => (e ? reject(e) : resolve()));
-    });
+    const data = Buffer.from(content, 'utf8');
+    const target = await this.resolveLink(path);
+    if (target === undefined || !(await this.replaceFile(target, data))) await this.writeInPlace(path, data);
+  }
+
+  /** The file a path really points to, or undefined if a symlink cannot be followed. */
+  private async resolveLink(path: string): Promise<string | undefined> {
+    const lstat = (p: string) => this.call<import('ssh2').Stats>((s, cb) => s.lstat(p, cb)).catch(() => undefined);
+    if (!(await lstat(path))?.isSymbolicLink()) return path;
+    const real = await this.realpath(path).catch(() => undefined);
+    // Some servers answer realpath without following the link; renaming over that would replace the link itself.
+    return real !== undefined && (await lstat(real))?.isFile() ? real : undefined;
+  }
+
+  /** False means "not done, write in place": the original has not been touched. Failures while writing the content throw. */
+  private async replaceFile(path: string, data: Buffer): Promise<boolean> {
+    const original = await this.call<import('ssh2').Stats>((s, cb) => s.stat(path, cb)).catch(() => undefined);
+    if (!original?.isFile()) return false;
+    // A rename would get past a file that is not writable for us; let the in-place write report that instead.
+    const writable = await this.call<Buffer>((s, cb) => s.open(path, 'r+', cb)).catch(() => undefined);
+    if (!writable) return false;
+    await this.call<void>((s, cb) => s.close(writable, (e) => cb(e)));
+    const temp = posix.join(posix.dirname(path), `.${posix.basename(path).slice(0, 48)}.tavrix-${randomUUID().slice(0, 8)}`);
+    const handle = await this.call<Buffer>((s, cb) => s.open(temp, 'wx', { mode: 0o600 }, cb)).catch(() => undefined);
+    if (!handle) return false;
+    let renamed = false;
+    try {
+      try {
+        if (data.length) await this.call<void>((s, cb) => s.write(handle, data, 0, data.length, 0, (e) => cb(e)));
+      } finally {
+        await this.call<void>((s, cb) => s.close(handle, (e) => cb(e)));
+      }
+      const made = await this.call<import('ssh2').Stats>((s, cb) => s.stat(temp, cb));
+      if (made.uid !== original.uid || made.gid !== original.gid) {
+        const owned = await this.call<void>((s, cb) => s.chown(temp, original.uid, original.gid, (e) => cb(e))).then(() => true, () => false);
+        if (!owned) return false;
+      }
+      await this.chmod(temp, original.mode & 0o7777); // after chown, which clears the set-id bits
+      renamed = await this.call<void>((s, cb) => s.ext_openssh_rename(temp, path, (e) => cb(e))).then(() => true, () => false);
+      return renamed;
+    } finally {
+      if (!renamed) await this.call<void>((s, cb) => s.unlink(temp, (e) => cb(e))).catch(() => {});
+    }
+  }
+
+  private async writeInPlace(path: string, data: Buffer): Promise<void> {
+    await this.call<void>((s, cb) => s.writeFile(path, data, (e) => cb(e)));
   }
 
   /**

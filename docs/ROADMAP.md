@@ -17,8 +17,8 @@
 - [x] Upload/download of files and folders with progress; drag and drop upload
 - [x] Rename, delete (recursive), mkdir, chmod
 - [x] Monaco editor with syntax highlighting, Cmd+S to save
-- [ ] Cancel a running transfer (deferred)
-- [ ] Prompt for a password at connect time (deferred)
+- [x] Cancel a running transfer (done in v0.5.0)
+- [x] Prompt for a password at connect time (done in v0.5.0)
 
 ## v0.4.0: packaging
 - [x] electron-builder universal .dmg (Apple Silicon + Intel), app icon
@@ -46,7 +46,14 @@
 - [x] "Make executable" for files that start with `#!` but are not executable
 - [x] Refuses to open binary, non-UTF-8 or >5 MB files as text (saving would corrupt them)
 
-## v1.8.0 (current): Windows and SFTP sessions
+## v1.9.0 (current): paste, search and safer saving
+- [x] Keystrokes and pastes sent immediately (TCP_NODELAY)
+- [x] Terminal scrollback search
+- [x] Saved tunnels that start with a session
+- [x] Password prompt for jump hosts
+- [x] Atomic save (temporary file, then rename)
+
+## v1.8.0: Windows and SFTP sessions
 - [x] Windows 10+ build (NSIS installer), Windows menu bar and keys that leave Ctrl+C/B/R/Z to the terminal, Windows-aware shortcut labels
 - [x] Windows workflow on GitHub: tests, installer, packaged-app start-up check, attach to a release
 - [x] SFTP sessions: files and editor only, no shell
@@ -77,7 +84,6 @@
 - [ ] More session types: FTP, Telnet, then VNC/RDP launchers (SFTP-only shipped in 1.8.0)
 - [ ] Signed Windows installer (needs a code-signing certificate; unsigned builds show SmartScreen's warning)
 - [ ] Windows on ARM and Linux builds
-- [ ] Saved tunnels that start with a session; prompt for jump-host secrets
+- [ ] Prompt for a jump host's key passphrase
 - [ ] Nested split layouts; mixed row/column
-- [ ] Atomic save (write to a temp file, then rename) to survive a dropped connection mid-save
 - [ ] Silent auto-install (needs a signed app), plugins

@@ -16,7 +16,7 @@ import {
   readSecret,
   knownFingerprint,
   trustHost,
-  listSnippets,
+  listSnippets, setTunnels,
   saveSnippet,
   deleteSnippet,
   Snippet,
@@ -474,7 +474,13 @@ function registerIpc(): void {
       pendingStartup.delete(id);
       if (sessions.delete(id)) notify(e.sender, 'ssh:closed', id);
     });
-    return { id, home: await session.realpath('.') };
+    const home = await session.realpath('.');
+    // A tunnel that cannot start (a busy port, say) is reported; the session itself still opens.
+    const tunnelErrors: string[] = [];
+    for (const spec of (input.profileId && getProfile(input.profileId)?.tunnels) || []) {
+      await session.forwards.start(spec).catch((err: Error) => tunnelErrors.push(`port ${spec.bindPort}: ${err.message}`));
+    }
+    return { id, home, tunnelErrors };
   });
   ipcMain.handle('ssh:open-shell', (e, id: string, cols: number, rows: number) => {
     const session = get(id);
@@ -615,7 +621,7 @@ function registerIpc(): void {
   });
 
   ipcMain.handle('fwd:list', (_e, id: string) => get(id).forwards.list());
-  ipcMain.handle('fwd:start', async (e, id: string, raw: ForwardSpec) => {
+  ipcMain.handle('fwd:start', async (e, id: string, raw: ForwardSpec, saveTo?: string) => {
     const spec: ForwardSpec = {
       kind: raw.kind,
       bindHost: String(raw.bindHost || '127.0.0.1'),
@@ -638,7 +644,15 @@ function registerIpc(): void {
       const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
       if (r.response !== 0) throw new Error('Cancelled');
     }
-    return get(id).forwards.start(spec);
+    const info = await get(id).forwards.start(spec);
+    const saved = saveTo ? getProfile(String(saveTo)) : undefined;
+    if (saved) setTunnels(saved.id, [...(saved.tunnels ?? []), spec]);
+    return info;
+  });
+  ipcMain.handle('tunnels:list', (_e, profileId: string) => getProfile(String(profileId))?.tunnels ?? []);
+  ipcMain.handle('tunnels:remove', (_e, profileId: string, index: number) => {
+    const tunnels = getProfile(String(profileId))?.tunnels ?? [];
+    setTunnels(String(profileId), tunnels.filter((_t, i) => i !== index));
   });
   ipcMain.handle('fwd:stop', (_e, id: string, fwdId: string) => get(id).forwards.stop(fwdId));
 

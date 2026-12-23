@@ -233,6 +233,7 @@ The **Manual** button (top right, or **F1**) opens the full documentation inside
 | Show or hide the sessions sidebar | `⌘B` | `Ctrl+Shift+B` |
 | Show or hide the file panel | `⌘⇧B` | `Ctrl+Shift+E` |
 | Full-screen editor on or off | `⌘⇧F` | `Ctrl+Shift+F` |
+| Search the terminal | `⌘F` | `Ctrl+Shift+S` |
 | Save the open file | `⌘S` | `Ctrl+S` |
 | Copy in the terminal | `⌘C` | `Ctrl+Shift+C`, or `Ctrl+C` when text is selected |
 | Paste in the terminal | `⌘V` | `Ctrl+V` or `Ctrl+Shift+V` |

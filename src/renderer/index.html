@@ -157,6 +157,10 @@
   <dialog id="fwd">
     <h3>Tunnels</h3>
     <ul id="fwdList"></ul>
+    <div id="fwdSaved" hidden>
+      <h4>Started with this session</h4>
+      <ul id="fwdSavedList"></ul>
+    </div>
     <form id="fwdForm">
       <select id="fwdKind">
         <option value="local">Local (-L): a port on this Mac → a host reached through the server</option>
@@ -171,6 +175,7 @@
         <input id="fwdDestHost" placeholder="Destination host" />
         <input id="fwdDestPort" type="number" min="1" max="65535" placeholder="Destination port" />
       </div>
+      <label id="fwdSaveLab"><input id="fwdSave" type="checkbox" /> Start this tunnel every time this session connects</label>
       <div id="fwdMsg"></div>
       <div class="row"><button type="button" id="fwdClose">Close</button><button>Start tunnel</button></div>
     </form>
@@ -218,6 +223,7 @@
 
   <script src="../../node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="../../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="../../node_modules/@xterm/addon-search/lib/addon-search.js"></script>
   <!-- Monaco's AMD loader defines a global `define`, so it must load after the UMD xterm scripts. -->
   <script src="../../node_modules/monaco-editor/min/vs/loader.js"></script>
   <script src="renderer.js"></script>
