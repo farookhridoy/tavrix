@@ -15,6 +15,12 @@
       "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.9.0/Tavrix-1.9.0-x64.dmg",
       "bytes": 102166492,
       "sha256": "bdf881e36e54460b6f40f746dc488b5a636307b4d5b92a9b470645dff7a2dfd8"
+    },
+    "windows": {
+      "name": "Tavrix-1.9.0-x64.exe",
+      "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.9.0/Tavrix-1.9.0-x64.exe",
+      "bytes": 106393067,
+      "sha256": "79fd7ebb394ec2d69d6305f5c1ce785cc86d8eafab78378bb1f1d53fda2b9f31"
     }
   }
 }
