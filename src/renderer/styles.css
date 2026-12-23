@@ -37,7 +37,10 @@ body.mac #titlebar { padding-left: 84px; }
 .terms { flex: 1; display: flex; min-height: 0; }
 .terms.row { flex-direction: row; }
 .terms.col { flex-direction: column; }
-.tpane { flex: 1; min-width: 0; min-height: 0; padding: 4px; }
+.tpane { flex: 1; min-width: 0; min-height: 0; padding: 4px; position: relative; }
+.searchbar { position: absolute; top: 4px; right: 18px; z-index: 10; display: flex; gap: 4px; align-items: center; padding: 4px; background: #252525; border: 1px solid #3a3a3a; border-radius: 4px; }
+.searchbar input { width: 180px; }
+.searchbar .none { color: #f48771; font-size: 12px; }
 .editor { flex: 1; display: flex; flex-direction: column; border-top: 1px solid #333; }
 .editor[hidden] { display: none; }
 .editbar { display: flex; gap: 8px; align-items: center; padding: 4px 8px; background: #252525; }
@@ -81,6 +84,9 @@ dialog label select { display: block; width: 100%; margin-top: 4px; }
 #fwdList { list-style: none; margin: 0 0 10px; padding: 0; max-height: 180px; overflow: auto; }
 #fwdList li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #3a3a3a; font-size: 12px; }
 #fwdList li.empty { color: #888; border: 0; }
+#fwdSaved h4 { margin: 0 0 4px; }
+#fwdSavedList { list-style: none; margin: 0 0 10px; padding: 0; max-height: 120px; overflow: auto; }
+#fwdSavedList li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #3a3a3a; font-size: 12px; }
 #fwdForm { display: flex; flex-direction: column; gap: 8px; }
 #fwdForm .two { display: flex; gap: 8px; }
 #fwdForm .two input { flex: 1; min-width: 0; }

@@ -9,7 +9,9 @@ contextBridge.exposeInMainWorld('api', {
   closeShell: (id: string, shellId: string) => ipcRenderer.send('ssh:close-shell', id, shellId),
   forwards: {
     list: (id: string) => ipcRenderer.invoke('fwd:list', id),
-    start: (id: string, spec: unknown) => ipcRenderer.invoke('fwd:start', id, spec),
+    start: (id: string, spec: unknown, saveTo?: string) => ipcRenderer.invoke('fwd:start', id, spec, saveTo),
+    saved: (profileId: string) => ipcRenderer.invoke('tunnels:list', profileId),
+    forget: (profileId: string, index: number) => ipcRenderer.invoke('tunnels:remove', profileId, index),
     stop: (id: string, fwdId: string) => ipcRenderer.invoke('fwd:stop', id, fwdId),
   },
   onNeedSecret: (cb: (q: { reqId: string; title: string; label: string; previousFailed: boolean; secret: boolean }) => void) =>

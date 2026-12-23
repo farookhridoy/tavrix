@@ -448,6 +448,7 @@ function createTab(title) {
   const sbtn = (label, title, fn, term = true) => { const b = el('button', term ? 'sb term' : 'sb', label); b.title = title; b.onclick = fn; return b; };
   tab.statusEl.append(
     tab.msgEl, tab.progEl, tab.cancelBtn,
+    sbtn('Find', `Search the terminal scrollback (${IS_MAC ? '⌘F' : 'Ctrl+Shift+S'})`, () => tab.focused && openSearch(tab.focused)),
     sbtn('Split →', 'Split the terminal side by side', () => splitPane(tab, 'row')),
     sbtn('Split ↓', 'Split the terminal top and bottom', () => splitPane(tab, 'col')),
     sbtn('Close pane', 'Close the focused terminal pane', () => closePane(tab, tab.focused)),
@@ -493,23 +494,30 @@ async function addPane(tab, { shell = true } = {}) {
   pane.term.loadAddon(pane.fit);
   tab.termEl.appendChild(pane.el);
   pane.term.open(pane.el);
-  if (!IS_MAC) {
+  pane.search = new SearchAddon.SearchAddon();
+  pane.term.loadAddon(pane.search);
+  pane.term.attachCustomKeyEventHandler((e) => {
+    if (e.type !== 'keydown' || e.altKey) return true;
+    const k = e.key.toLowerCase();
+    // ⌘F on a Mac; Ctrl+Shift+S elsewhere (plain Ctrl+F belongs to the shell and Ctrl+Shift+F is the full-screen editor).
+    if (IS_MAC ? e.metaKey && !e.ctrlKey && !e.shiftKey && k === 'f' : e.ctrlKey && e.shiftKey && k === 's') {
+      e.preventDefault();
+      openSearch(pane);
+      return false;
+    }
+    if (IS_MAC || !e.ctrlKey || e.metaKey) return true;
     // Like Windows Terminal: Ctrl+C copies only when text is selected (otherwise it is the interrupt key), Ctrl+Shift+C always
     // copies, and Ctrl+V / Ctrl+Shift+V paste through the browser's own paste event (returning false stops a stray ^V).
-    pane.term.attachCustomKeyEventHandler((e) => {
-      if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
-      const k = e.key.toLowerCase();
-      if (k === 'c' && (e.shiftKey || pane.term.hasSelection())) {
-        if (pane.term.hasSelection()) { navigator.clipboard?.writeText(pane.term.getSelection()).catch(() => {}); pane.term.clearSelection(); }
-        return false;
-      }
-      return k !== 'v';
-    });
-  }
+    if (k === 'c' && (e.shiftKey || pane.term.hasSelection())) {
+      if (pane.term.hasSelection()) { navigator.clipboard?.writeText(pane.term.getSelection()).catch(() => {}); pane.term.clearSelection(); }
+      return false;
+    }
+    return k !== 'v';
+  });
   pane.el.addEventListener('mousedown', () => { tab.focused = pane; });
   pane.term.onData((d) => tab.sid && pane.shellId && window.api.write(tab.sid, pane.shellId, d));
   pane.term.onSelectionChange(() => {
-    if (effectivePrefs(tab).copyOnSelect && pane.term.hasSelection()) navigator.clipboard?.writeText(pane.term.getSelection()).catch(() => {});
+    if (effectivePrefs(tab).copyOnSelect && !pane.searchBar && pane.term.hasSelection()) navigator.clipboard?.writeText(pane.term.getSelection()).catch(() => {});
   });
   tab.panes.push(pane);
   tab.focused = pane;
@@ -525,6 +533,36 @@ async function addPane(tab, { shell = true } = {}) {
     }
   }
   return pane;
+}
+
+/** A find box over one pane. Enter goes up through older output, Shift+Enter back down, Esc closes. */
+function openSearch(pane) {
+  if (pane.searchBar) { pane.searchBar.querySelector('input').select(); return; }
+  const bar = el('div', 'searchbar');
+  const input = el('input');
+  input.placeholder = 'Find in terminal';
+  input.setAttribute('aria-label', 'Find in terminal');
+  const status = el('span', 'none');
+  const find = (older, incremental = false) => {
+    const found = !input.value || (older ? pane.search.findPrevious(input.value) : pane.search.findNext(input.value, { incremental }));
+    status.textContent = found ? '' : 'No match';
+  };
+  const close = () => {
+    bar.remove();
+    pane.term.clearSelection();
+    pane.searchBar = null;
+    pane.term.focus();
+  };
+  const button = (label, title, fn) => { const b = el('button', '', label); b.title = title; b.setAttribute('aria-label', title); b.onclick = fn; return b; };
+  input.oninput = () => find(true);
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); find(!e.shiftKey); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+  };
+  bar.append(input, status, button('↑', 'Older match (Enter)', () => find(true)), button('↓', 'Newer match (Shift+Enter)', () => find(false)), button('✕', 'Close (Esc)', close));
+  pane.el.appendChild(bar);
+  pane.searchBar = bar;
+  input.focus();
 }
 
 function splitPane(tab, dir) {
@@ -1096,7 +1134,8 @@ async function connect(input, title) {
       const res = await window.api.connect({ ...attempt, title });
       tab.sid = res.id;
       bySid.set(res.id, tab);
-      tab.msgEl.textContent = 'Connected';
+      tab.msgEl.textContent = res.tunnelErrors.length ? `Connected, but a saved tunnel did not start (${res.tunnelErrors.join('; ')})` : 'Connected';
+      tab.profileId = saved?.id || null;
       openStartFolder(tab, startDir, res.home);
       if (tab.kind === 'sftp') {
         sftpMessage(tab, 'Files only', IS_MAC ? 'Pick a file on the left to edit it. Drag files from Finder onto the list to upload them, or right-click for more.' : 'Pick a file on the left to edit it. Drag files from File Explorer onto the list to upload them, or right-click for more.');
@@ -1417,6 +1456,28 @@ async function refreshTunnels() {
     li.append(stop);
     ul.appendChild(li);
   }
+  await refreshSavedTunnels();
+}
+
+async function refreshSavedTunnels() {
+  const profileId = tunnelTab?.profileId;
+  const list = profileId ? await window.api.forwards.saved(profileId) : [];
+  const ul = $('fwdSavedList');
+  ul.textContent = '';
+  $('fwdSaved').hidden = !list.length;
+  list.forEach((t, i) => {
+    const li = el('li');
+    const what = t.kind === 'dynamic' ? 'SOCKS5 proxy' : `→ ${t.destHost}:${t.destPort}`;
+    li.append(el('span', '', `${t.kind} ${t.bindHost}:${t.bindPort} ${what}`));
+    const forget = el('button', '', 'Remove');
+    forget.title = 'Stop starting this tunnel with the session (a running tunnel keeps running)';
+    forget.onclick = async () => {
+      await window.api.forwards.forget(profileId, i);
+      refreshSavedTunnels();
+    };
+    li.append(forget);
+    ul.appendChild(li);
+  });
 }
 
 function syncTunnelForm() {
@@ -1429,6 +1490,8 @@ function openTunnels(tab) {
   if (!tab.sid) { tab.msgEl.textContent = 'Connect first'; return; }
   tunnelTab = tab;
   $('fwdMsg').textContent = '';
+  $('fwdSave').checked = false;
+  $('fwdSaveLab').hidden = !tab.profileId; // only a saved session can remember tunnels
   syncTunnelForm();
   refreshTunnels();
   $('fwd').showModal();
@@ -1447,7 +1510,7 @@ $('fwdForm').onsubmit = async (ev) => {
       bindPort: Number($('fwdBindPort').value || 0),
       destHost: $('fwdDestHost').value.trim(),
       destPort: Number($('fwdDestPort').value || 0),
-    });
+    }, $('fwdSave').checked ? tunnelTab.profileId : undefined);
     await refreshTunnels();
   } catch (err) {
     $('fwdMsg').textContent = String(err.message || err).replace(/^Error invoking remote method '[^']*': (Error: )?/, '');

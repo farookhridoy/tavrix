@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AddressInfo } from 'node:net';
+import { AddressInfo, connect } from 'node:net';
 import { Server, utils } from 'ssh2';
 import { Session } from './ssh';
 import { makeKeyPair } from './test-keys';
@@ -8,7 +8,7 @@ import { makeKeyPair } from './test-keys';
 function startServer(): Promise<{ server: Server; port: number }> {
   const { private: hostKey } = makeKeyPair();
   const server = new Server({ hostKeys: [hostKey] }, (client) => {
-    client.on('authentication', (ctx) => (ctx.method === 'password' && ctx.password === 'pw' ? ctx.accept() : ctx.reject()));
+    client.on('authentication', (ctx) => (ctx.method === 'password' && ctx.password === 'pw' ? ctx.accept() : ctx.reject(['password'])));
     client.on('error', () => {});
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: (server.address() as AddressInfo).port })));
@@ -93,4 +93,62 @@ test('the test key helper never hands out a key that cannot be read back', () =>
   for (let i = 0; i < 1500; i++) assert.ok(!(utils.parseKey(makeKeyPair().private) instanceof Error), `key #${i}`);
   const enc = makeKeyPair({ passphrase: 'pw', cipher: 'aes256-ctr', rounds: 8 });
   assert.ok(!(utils.parseKey(enc.private, 'pw') instanceof Error));
+});
+
+test('shell output keeps a character that is split between two packets', async () => {
+  const { private: hostKey } = makeKeyPair();
+  const bytes = Buffer.from('বাংলা ✓');
+  const server = new Server({ hostKeys: [hostKey] }, (client) => {
+    client.on('error', () => {});
+    client.on('authentication', (ctx) => ctx.accept());
+    client.on('session', (accept) => {
+      const session = accept();
+      session.on('pty', (ok) => ok?.());
+      session.on('shell', (ok) => {
+        const stream = ok();
+        stream.write(bytes.subarray(0, 4));
+        setTimeout(() => stream.write(bytes.subarray(4)), 30);
+      });
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const s = new Session();
+  await s.connect(req((server.address() as AddressInfo).port, 'pw'), async () => true);
+  let got = '';
+  await s.openShell(80, 24, (_id, d) => (got += d), () => {});
+  await new Promise((r) => setTimeout(r, 200));
+  assert.equal(got, bytes.toString('utf8'));
+  s.close();
+  server.close();
+});
+
+test('a jump host that needs a password asks for it and says which server is asking', async () => {
+  const dest = await startServer();
+  const { private: hostKey } = makeKeyPair();
+  const jump = new Server({ hostKeys: [hostKey] }, (client) => {
+    client.on('error', () => {});
+    client.on('authentication', (ctx) => (ctx.method === 'password' && ctx.password === 'jump-pw' ? ctx.accept() : ctx.reject(['password'])));
+    client.on('tcpip', (accept, _reject, info) => {
+      const channel = accept();
+      const sock = connect(info.destPort, info.destIP);
+      sock.on('error', () => channel.destroy());
+      channel.on('error', () => sock.destroy());
+      channel.on('close', () => sock.destroy()); // or the open socket keeps the test process alive
+      channel.pipe(sock).pipe(channel);
+    });
+  });
+  await new Promise<void>((r) => jump.listen(0, '127.0.0.1', () => r()));
+  const jumpPort = (jump.address() as AddressInfo).port;
+  const asked: string[] = [];
+  const s = new Session();
+  await s.connect(
+    req(dest.port, 'pw'),
+    async () => true,
+    [{ req: { host: '127.0.0.1', port: jumpPort, username: 'hop' }, verify: async () => true }],
+    async (q) => (asked.push(q.label), 'jump-pw'),
+  );
+  assert.deepEqual(asked, ['Password (jump host hop@127.0.0.1)']);
+  s.close();
+  jump.close();
+  dest.server.close();
 });

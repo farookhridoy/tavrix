@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.0
+- **Faster paste and typing over a network.** Keystrokes and pasted text are now sent at once (`TCP_NODELAY`, as OpenSSH does). Before, the end of a paste could wait for the server to acknowledge the part before it.
+- **Search the terminal scrollback**: **⌘F** on a Mac, **Ctrl+Shift+S** on Windows, or the **Find** button.
+- **Saved tunnels**: tick *Start this tunnel every time this session connects* in the Tunnels window.
+- **Jump hosts can ask for a password** (or a one-time code); the prompt says which server is asking.
+- **Safer saving**: the editor writes a temporary file and renames it over the original, so a dropped connection does not leave a half-written file. Permissions and symlinks are kept. Where renaming is not possible or would change the file's owner, it is written in place as before. Extended attributes, ACLs and hard links are not carried over to the new file.
+- Fix: non-English text in terminal output could be garbled when a character arrived split between two network packets.
+- Fix: with **Copy on select** on, search matches do not replace your clipboard.
+
 ## 1.8.0
 - **Windows.** Tavrix now runs on Windows 10 and later. There is a normal installer (`Tavrix-1.8.0-x64.exe`; choose the folder, Start menu entry, uninstaller), the usual Windows title bar and menu bar (File, Edit, View, Window, Help), and everything else works as on the Mac. Like the Mac build it is not signed with a paid certificate, so the first launch asks for confirmation: **More info → Run anyway** (the README, manual and website explain it step by step). The Windows build is new: it is tested and started on GitHub's Windows machines on every change, but please report anything odd.
 - **Windows keys that do not fight the terminal.** `Ctrl+C` copies only when text is selected (otherwise it interrupts the running program), `Ctrl+Shift+C` always copies, `Ctrl+V` / `Ctrl+Shift+V` paste. `Ctrl+B`, `Ctrl+R`, `Ctrl+Z` and `Ctrl+C` are no longer taken by the menus, so tmux, history search and suspend work. The panel shortcuts become `Ctrl+Shift+B` (sessions), `Ctrl+Shift+E` (files) and `Ctrl+Shift+F` (full-screen editor). Every shortcut hint in the app shows the keys for your computer.

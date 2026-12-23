@@ -1,6 +1,7 @@
 import { app, safeStorage } from 'electron';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import type { ForwardSpec } from './forwards';
 import { TerminalPrefs, ConnectionPrefs, DEFAULT_TERMINAL, DEFAULT_CONNECTION, sanitizeTerminal, sanitizeConnection } from './prefs';
 
 export interface Profile {
@@ -25,6 +26,8 @@ export interface Profile {
   connectTimeoutSec?: number;
   /** Terminal appearance overrides for this session; undefined fields use the global setting. */
   terminal?: Partial<TerminalPrefs>;
+  /** Tunnels started each time this session connects. Changed only through the Tunnels window. */
+  tunnels?: ForwardSpec[];
   /** base64 of safeStorage-encrypted password/passphrase (macOS Keychain, or Windows DPAPI). */
   secret?: string;
 }
@@ -63,8 +66,12 @@ export function saveProfile(p: Profile, secret?: string): void {
     if (!safeStorage.isEncryptionAvailable()) throw new Error('Secure storage is unavailable on this computer; the password was not saved');
     enc = safeStorage.encryptString(secret).toString('base64');
   }
-  all.push({ ...p, secret: enc });
+  all.push({ ...p, tunnels: prev?.tunnels, secret: enc }); // the session dialog does not send tunnels, so keep them
   save('sessions.json', all);
+}
+
+export function setTunnels(id: string, tunnels: ForwardSpec[]): void {
+  save('sessions.json', listProfiles().map((p) => (p.id === id ? { ...p, tunnels: tunnels.length ? tunnels : undefined } : p)));
 }
 
 export function deleteProfile(id: string): void {
