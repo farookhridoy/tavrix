@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 1.11.0
+- **Delete selected text in the terminal.** Select part of the command you are typing, or everything with **⌘A** (**Ctrl+Shift+A** on Windows), and press **Backspace** or **Delete**: it goes in one step. Output that is already printed stays.
 - **Check for Updates…** is now in the **Help** menu too.
 
 ## 1.10.0

@@ -140,7 +140,7 @@ Some servers ask for a **one-time code** after the password, or accept passwords
 
 ## Terminal
 
-The terminal behaves like your system's own: on a Mac <kbd>⌘C</kbd> copies and <kbd>⌘V</kbd> pastes; on Windows <kbd>Ctrl+C</kbd> copies when text is selected (otherwise it interrupts the running program), <kbd>Ctrl+Shift+C</kbd> always copies, and <kbd>Ctrl+V</kbd> or <kbd>Ctrl+Shift+V</kbd> pastes. To search the scrollback, press <kbd>⌘F</kbd> (<kbd>Ctrl+Shift+S</kbd> on Windows) or click **Find**; <kbd>Enter</kbd> goes to older matches, <kbd>Shift+Enter</kbd> to newer ones, <kbd>Esc</kbd> closes. Turn on **Copy on select** in Settings to copy as soon as you select text. Typing `exit` in the last terminal ends the connection.
+The terminal behaves like your system's own: on a Mac <kbd>⌘C</kbd> copies and <kbd>⌘V</kbd> pastes; on Windows <kbd>Ctrl+C</kbd> copies when text is selected (otherwise it interrupts the running program), <kbd>Ctrl+Shift+C</kbd> always copies, and <kbd>Ctrl+V</kbd> or <kbd>Ctrl+Shift+V</kbd> pastes. To search the scrollback, press <kbd>⌘F</kbd> (<kbd>Ctrl+Shift+S</kbd> on Windows) or click **Find**; <kbd>Enter</kbd> goes to older matches, <kbd>Shift+Enter</kbd> to newer ones, <kbd>Esc</kbd> closes. Turn on **Copy on select** in Settings to copy as soon as you select text. To delete part of the command you are typing, select it and press <kbd>Backspace</kbd>; to clear all of it, press <kbd>⌘A</kbd> (<kbd>Ctrl+Shift+A</kbd> on Windows) first. Output that is already printed is not removed. Typing `exit` in the last terminal ends the connection.
 
 ### Folder sync
 
@@ -252,6 +252,8 @@ Changes apply to open terminals immediately. **Reset to defaults** fills the for
 | Full-screen editor on or off | <kbd>⌘⇧F</kbd> | <kbd>Ctrl+Shift+F</kbd> |
 | Search the terminal | <kbd>⌘F</kbd> | <kbd>Ctrl+Shift+S</kbd> |
 | Save the open file | <kbd>⌘S</kbd> | <kbd>Ctrl+S</kbd> |
+| Select everything in the terminal | <kbd>⌘A</kbd> | <kbd>Ctrl+Shift+A</kbd> |
+| Delete the selected part of your command | <kbd>Backspace</kbd> | <kbd>Backspace</kbd> |
 | Copy in the terminal | <kbd>⌘C</kbd> | <kbd>Ctrl+Shift+C</kbd>, or <kbd>Ctrl+C</kbd> when text is selected |
 | Paste in the terminal | <kbd>⌘V</kbd> | <kbd>Ctrl+V</kbd> or <kbd>Ctrl+Shift+V</kbd> |
 | Open this manual | <kbd>F1</kbd> | <kbd>F1</kbd> |
