@@ -26,8 +26,13 @@
   </div>
   <div id="update" hidden>
     <span id="updateMsg"></span>
+    <progress id="updProgress" max="1" hidden></progress>
     <span class="btns">
-      <button id="updDownload">Download</button>
+      <button id="updGet">Update now</button>
+      <button id="updReplace" title="Put the new version in place of this one, then reopen Tavrix">Replace and restart</button>
+      <button id="updBoth" title="Install the new version next to this one, with its number in the name">Keep both</button>
+      <button id="updCancel">Cancel</button>
+      <button id="updDownload">Download in browser</button>
       <button id="updNotes">Release notes</button>
       <button id="updLater">Later</button>
       <button id="updSkip" title="Don't tell me about this version again">Skip this version</button>

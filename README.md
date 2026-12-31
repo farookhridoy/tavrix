@@ -115,7 +115,7 @@ The two values must match exactly. The source code is open, so you can also [bui
 
 ### Updates
 
-Tavrix shows a blue bar when a newer version is published, with **Download**, **Release notes**, **Later** and **Skip this version**. It only opens the download page in your browser; it never installs anything by itself. Check any time with **Tavrix menu → Check for Updates…** (on Windows: **File → Check for Updates…**).
+Tavrix shows a blue bar when a newer version is published, with **Update now**, **Release notes**, **Later** and **Skip this version**. **Update now** downloads it inside the app; then choose **Replace and restart** or, on a Mac, **Keep both**. Nothing is downloaded or installed until you click. Check any time with **Tavrix menu → Check for Updates…** (on Windows: **File → Check for Updates…**).
 
 ## Quick start
 

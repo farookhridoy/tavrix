@@ -38,9 +38,13 @@ contextBridge.exposeInMainWorld('api', {
   },
   update: {
     open: (kind: 'download' | 'notes') => ipcRenderer.invoke('update:open', kind),
+    download: () => ipcRenderer.invoke('update:download'),
+    cancel: () => ipcRenderer.invoke('update:cancel'),
+    install: (mode: 'replace' | 'both') => ipcRenderer.invoke('update:install', mode),
+    onProgress: (cb: (done: number, total: number) => void) => ipcRenderer.on('update:progress', (_e, done, total) => cb(done, total)),
     skip: () => ipcRenderer.invoke('update:skip'),
     later: () => ipcRenderer.invoke('update:later'),
-    onAvailable: (cb: (info: { current: string; latest: string; notes: string }) => void) =>
+    onAvailable: (cb: (info: { current: string; latest: string; notes: string; canInstall: boolean; keepBoth: boolean }) => void) =>
       ipcRenderer.on('update:available', (_e, info) => cb(info)),
   },
   snippets: {

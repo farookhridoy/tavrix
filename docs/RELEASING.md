@@ -7,7 +7,7 @@ CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist
 ```
 Output: `release/Tavrix-<version>-arm64.dmg` (Apple Silicon) and `-x64.dmg` (Intel), about 90 MB each. A final step (`scripts/shrink-dmg.mjs`) re-compresses them with LZMA. `npm run dist:dir` builds only an unpacked `.app` for your own CPU, which is faster for testing.
 
-An unsigned app is ad-hoc signed (`-c.mac.identity=-`, without hardened runtime, which would block loading Electron's own libraries). This re-signing step is required: trimming Electron's languages after packaging otherwise leaves a broken seal and macOS can report the downloaded app as damaged. Check with `codesign --verify --deep --strict release/mac-arm64/Tavrix.app`. Built and run on the same Mac it opens normally. If you download it from elsewhere, macOS Gatekeeper blocks it (the popup offers only Done and Move to Trash). Click Done, then System Settings > Privacy & Security > Open Anyway (right-click > Open only works on older macOS), or:
+An unsigned app is ad-hoc signed (`-c.mac.identity=-`, without hardened runtime, which would block loading Electron's own libraries). This re-signing step is required: trimming Electron's languages after packaging otherwise leaves a broken seal and macOS can report the downloaded app as damaged. Check with `npm run dist:dir`, then `codesign --verify --deep --strict release/mac-arm64/Tavrix.app`. Built and run on the same Mac it opens normally. If you download it from elsewhere, macOS Gatekeeper blocks it (the popup offers only Done and Move to Trash). Click Done, then System Settings > Privacy & Security > Open Anyway (right-click > Open only works on older macOS), or:
 ```bash
 xattr -dr com.apple.quarantine /Applications/Tavrix.app
 ```
@@ -73,4 +73,5 @@ Nobody, including the owner, pushes to `main` or `site` directly; changes go thr
 ## Notes
 - ssh2's optional native crypto addon and `cpu-features` are excluded from the bundle; ssh2 uses its JavaScript fallback (speed on a fast local link drops, connection time is unchanged).
 - Size: the browser engine (Electron) is ~250 MB of the installed app per CPU; Tavrix itself is ~14 MB. Going much lower would mean replacing Electron (e.g. Tauri), which is a rewrite.
-- Silent auto-install is not possible while the app is unsigned (macOS requires a signature). Tavrix instead notifies and opens the download.
+- Updates: the app downloads the release's `.dmg` or `.exe`, checks it against the SHA-256 GitHub lists for the file, and on a Mac replaces its own bundle (`src/main/updateinstall.ts`). It does not use Squirrel, so it works unsigned. The checksum protects against a damaged download, not against someone who can publish releases in this repository.
+- `npm run dist` deletes the unpacked apps when it is done, because macOS lists each one as another Tavrix. Use `npm run dist:dir` when you want one.
