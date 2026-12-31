@@ -1972,7 +1972,7 @@ function showUpdate(step, text) {
   const show = {
     offer: update.canInstall ? ['updGet', 'updNotes', 'updLater', 'updSkip'] : ['updDownload', 'updNotes', 'updLater', 'updSkip'],
     get: ['updCancel'],
-    ready: update.keepBoth ? ['updReplace', 'updBoth', 'updLater'] : ['updReplace', 'updLater'],
+    ready: ['updReplace', 'updBoth', 'updLater'],
     done: ['updLater'],
     failed: ['updGet', 'updDownload', 'updLater'],
     busy: [],
@@ -2000,7 +2000,7 @@ $('updGet').onclick = async () => {
   showUpdate('get', `Downloading Tavrix ${update.latest}…`);
   try {
     await window.api.update.download();
-    showUpdate('ready', `Tavrix ${update.latest} is ready. ${update.keepBoth ? 'Replace this version, or keep both?' : 'The installer replaces this version.'}`);
+    showUpdate('ready', `Tavrix ${update.latest} is ready. Replace this version, or keep both?`);
   } catch (err) {
     if (cleanError(err) === 'Cancelled') showUpdate('offer', `Tavrix ${update.latest} is available (you have ${update.current}).`);
     else updateFailed(err);

@@ -109,7 +109,7 @@ export function extractHighlights(body, limit = 6) {
 }
 
 /** Turn a GitHub release into the facts the page needs, or throw if it is not a normal Tavrix release. */
-export function parseRelease(release) {
+export function parseRelease(release, { windowsOnly = false } = {}) {
   const fail = (why) => { throw new Error(`Release rejected: ${why}`); };
   if (!release || typeof release !== 'object') fail('no release data');
   if (release.draft || release.prerelease) fail('it is a draft or pre-release');
@@ -142,10 +142,26 @@ export function parseRelease(release) {
     return { name, url, bytes: asset.size, sha256 };
   };
   const assets = {};
-  for (const arch of ARCHS) assets[arch] = installer(`Tavrix-${version}-${arch}.dmg`, arch);
+  if (!windowsOnly) for (const arch of ARCHS) assets[arch] = installer(`Tavrix-${version}-${arch}.dmg`, arch);
   // Windows is optional: a release made before the Windows build existed (or without it) simply shows no Windows download.
   assets.win = installer(`Tavrix-${version}-x64.exe`, 'Windows', { optional: true });
+  if (assets.win) assets.win.version = version;
   return { version, tag, releaseUrl, publishedAt: published.toISOString(), assets, highlights: extractHighlights(release.body) };
+}
+
+/**
+ * A Windows-only release (published without the "latest" mark, so Macs are not offered it) has a newer installer than the
+ * latest release. Its installer gets the same checks and takes the place of the older one.
+ */
+export function withNewerWindows(facts, releases) {
+  const newer = (Array.isArray(releases) ? releases : [])
+    .filter((r) => r && !r.draft && !r.prerelease && /^v\d+\.\d+\.\d+$/.test(r.tag_name) && versionOrder(r.tag_name.slice(1), facts.version) > 0)
+    .sort((a, b) => versionOrder(b.tag_name.slice(1), a.tag_name.slice(1)));
+  for (const r of newer) {
+    const win = parseRelease(r, { windowsOnly: true }).assets.win;
+    if (win) return { ...facts, assets: { ...facts.assets, win } };
+  }
+  return facts;
 }
 
 /** What the page shows when there is no release to read (local previews only; CI never uses this). */
@@ -167,6 +183,7 @@ export function tokensFor(facts, siteUrl, history = '') {
     released_iso: facts.publishedAt ? facts.publishedAt.slice(0, 10) : '',
     notes_url: facts.releaseUrl,
     history,
+    win_version_note: facts.assets.win?.version && facts.assets.win.version !== facts.version ? ` · Windows ${facts.assets.win.version}` : '',
     whatsnew: facts.highlights.length ? `<ul>${facts.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>` : '',
   };
   for (const arch of ARCHS) {
@@ -202,10 +219,15 @@ export function fillTemplate(template, tokens, { hasNews, hasWindows = true, has
   });
 }
 
+const newestVersion = (facts) => {
+  const win = facts.assets.win?.version;
+  return win && versionOrder(win, facts.version) > 0 ? win : facts.version;
+};
+
 export function buildSite({ sourceDir, outDir, facts, siteUrl = DEFAULT_SITE_URL, changelog = '', dates = {} }) {
   const template = readFileSync(join(sourceDir, 'index.html'), 'utf8');
   const known = facts.publishedAt ? { ...dates, [facts.version]: facts.publishedAt } : dates;
-  const history = historyHtml(parseChangelog(changelog, facts.version), known);
+  const history = historyHtml(parseChangelog(changelog, newestVersion(facts)), known);
   const tokens = tokensFor(facts, siteUrl, history);
   const html = fillTemplate(template, tokens, { hasNews: facts.highlights.length > 0, hasWindows: Boolean(facts.assets.win), hasHistory: Boolean(history) });
 
@@ -261,7 +283,9 @@ async function main() {
   else if (opt('--release-file')) facts = parseRelease(JSON.parse(readFileSync(opt('--release-file'), 'utf8')));
   else {
     facts = await latestFacts({ wait: args.includes('--wait') });
-    dates = releaseDates(JSON.parse(execFileSync('gh', ['api', `repos/${REPO}/releases?per_page=100`], { encoding: 'utf8', maxBuffer: 32 * 1048576 })));
+    const releases = JSON.parse(execFileSync('gh', ['api', `repos/${REPO}/releases?per_page=100`], { encoding: 'utf8', maxBuffer: 32 * 1048576 }));
+    facts = withNewerWindows(facts, releases);
+    dates = releaseDates(releases);
   }
   const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
   buildSite({ sourceDir: join(root, 'site'), outDir, facts, siteUrl, changelog, dates });

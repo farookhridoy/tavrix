@@ -47,7 +47,7 @@
 - [x] Refuses to open binary, non-UTF-8 or >5 MB files as text (saving would corrupt them)
 
 ## v1.12.0 (current): updates inside the app
-- [x] Download with progress, then replace and restart or keep both (Mac); the installer opens on Windows
+- [x] Download with progress, then replace and restart or keep both (Mac); on Windows the browser downloads the installer
 - [x] Color dropdowns
 
 ## v1.11.0: delete selected text
