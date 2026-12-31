@@ -46,6 +46,14 @@ test('a newer release is reported with the universal installer chosen', async ()
   assert.equal(r.info.latest, '1.2.0');
   assert.ok(r.info.downloadUrl?.endsWith('Tavrix-1.2.0-universal.dmg'), 'not the .blockmap');
   assert.equal(r.info.notes, 'Fixes things');
+  assert.equal(r.info.sha256, undefined, 'no checksum listed: only the browser download is offered');
+  const url = `https://github.com/${REPO}/releases/download/v1.2.0/Tavrix-1.2.0-arm64.dmg`;
+  const withDigest = async (digest: unknown) => {
+    const x = await checkForUpdate('1.1.0', reply(200, release({ assets: [{ name: 'Tavrix-1.2.0-arm64.dmg', browser_download_url: url, digest }] })));
+    return x.kind === 'available' ? x.info.sha256 : 'none';
+  };
+  assert.equal(await withDigest('sha256:' + 'AB'.repeat(32)), 'ab'.repeat(32));
+  for (const bad of ['sha256:abc', 'md5:' + 'ab'.repeat(32), 'ab'.repeat(32), 7, null]) assert.equal(await withDigest(bad), undefined, String(bad));
 });
 
 test('up to date, newer-than-latest and no-releases are not updates', async () => {

@@ -58,7 +58,7 @@ Get-FileHash "$HOME\Downloads\Tavrix-*.exe" -Algorithm SHA256
 
 ### Updates
 
-Tavrix tells you when a newer version is published, with a blue bar at the top: **Download**, **Release notes**, **Later**, **Skip this version**. It opens the download in your browser; it never installs anything by itself. Use **Help → Check for Updates…** to check right away.
+Tavrix tells you when a newer version is published, with a blue bar at the top: **Update now**, **Release notes**, **Later**, **Skip this version**. **Update now** downloads it, then you choose **Replace and restart** or, on a Mac, **Keep both**, which installs the new version beside this one with its number in the name. On Windows the installer opens and replaces the old version. Your sessions and settings are kept. Nothing is downloaded or installed until you click. If Tavrix cannot replace itself (for example without permission to change Applications), **Download in browser** is offered instead. Use **Help → Check for Updates…** to check right away.
 
 ## The window at a glance
 
@@ -234,7 +234,7 @@ Open Settings with the **⚙** button in the sidebar, or <kbd>⌘,</kbd> (<kbd>C
 |---|---|
 | **Font**, **Font size** | Any installed monospace font; 8 to 32 |
 | **Theme** | Tavrix Dark, Light, Solarized Dark, Dracula, Monokai, Midnight Green |
-| **Colors** | Your own text, background, cursor, selection and the 16 program colors, on top of the theme. **↺** puts one back; choosing a theme clears them all |
+| **Text color**, **Background**, **Cursor color**, **Selected text** | Pick a color from the list, **Theme color** to go back, or **Custom…** for any color. **More colors** has the 16 colors programs use. Choosing a theme clears them all |
 | **Scrollback lines** | 0 to 100,000 |
 | **Cursor**, **Cursor blinks** | Block, bar or underline |
 | **Copy on select** | Copies selected text automatically |

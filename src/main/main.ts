@@ -1,8 +1,8 @@
 import { app, BrowserWindow, ipcMain, dialog, shell, Menu, IpcMainInvokeEvent, MenuItemConstructorOptions, WebContents } from 'electron';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { homedir, userInfo } from 'node:os';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, promises as fsp } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { Session, ConnectRequest, Progress, KeyPassphraseError, JumpHostError, Hop, FileStat, inspectKeyFile, SecretPrompt, AuthFailedError, ConnectCancelledError } from './ssh';
 import type { ForwardSpec } from './forwards';
@@ -24,7 +24,9 @@ import {
   saveSettings,
 } from './store';
 import { sanitizeConnection, sanitizeTerminal, sanitizeFolder, sanitizeKind, startupInput, DEFAULT_TERMINAL, DEFAULT_CONNECTION } from './prefs';
-import { checkForUpdate, openTarget, FEED_URL, UpdateInfo } from './updates';
+import { downloadVerified, stageMac, replaceApp, keepBoth, reopenAfterExit, bundleOf, installTarget } from './updateinstall';
+import type { StreamFetch } from './updateinstall';
+import { checkForUpdate, openTarget, isTrustedUrl, FEED_URL, UpdateInfo } from './updates';
 
 /**
  * Send to a window, if it still exists. Connections report back from timers and sockets that can outlive the window
@@ -229,7 +231,7 @@ const feedUrl = (): string => (!app.isPackaged && process.env.TAVRIX_UPDATE_URL)
 
 function announceUpdate(): void {
   if (!pendingUpdate) return;
-  for (const w of BrowserWindow.getAllWindows()) notify(w.webContents, 'update:available', pendingUpdate);
+  for (const w of BrowserWindow.getAllWindows()) notify(w.webContents, 'update:available', { ...pendingUpdate, canInstall: canInstall(pendingUpdate), keepBoth: isMac });
 }
 
 async function runUpdateCheck(manual: boolean): Promise<void> {
@@ -254,6 +256,69 @@ async function runUpdateCheck(manual: boolean): Promise<void> {
   };
   if (win) await dialog.showMessageBox(win, opts);
   else await dialog.showMessageBox(opts);
+}
+
+/** An update that has been downloaded and checked, ready to install. `staged` is the unpacked Mac app. */
+let ready: { version: string; file: string; staged?: string } | null = null;
+let downloading: AbortController | null = null;
+
+/** The app to update. An unpackaged run is Electron's own copy, so it only installs where a test says. */
+function updateTarget(): string | null {
+  if (!app.isPackaged) return process.env.TAVRIX_UPDATE_TARGET || null;
+  const bundle = bundleOf(app.getPath('exe'));
+  return bundle && installTarget(bundle);
+}
+
+const canInstall = (info: UpdateInfo): boolean => Boolean(info.downloadUrl && info.sha256 && (isMac ? updateTarget() : process.platform === 'win32'));
+
+async function discardReady(): Promise<void> {
+  const old = ready;
+  ready = null;
+  if (old?.staged) await fsp.rm(dirname(old.staged), { recursive: true, force: true });
+  if (old) await fsp.rm(old.file, { force: true });
+}
+
+async function downloadUpdate(onProgress: (done: number, total: number) => void): Promise<void> {
+  const info = pendingUpdate;
+  if (!info || !canInstall(info) || !isTrustedUrl(info.downloadUrl)) throw new Error('This update has to be downloaded in the browser');
+  if (ready?.version === info.latest) return;
+  if (downloading) throw new Error('Already downloading');
+  downloading = new AbortController();
+  try {
+    await discardReady();
+    const file = join(app.getPath('temp'), 'tavrix-update', `Tavrix-${info.latest}.${isMac ? 'dmg' : 'exe'}`);
+    await downloadVerified(info.downloadUrl, info.sha256!, file, fetch as unknown as StreamFetch, onProgress, downloading.signal);
+    ready = { version: info.latest, file, staged: isMac ? await stageMac(file, info.latest, updateTarget()!) : undefined };
+  } finally {
+    downloading = null;
+  }
+}
+
+/** 'replace' puts the new version where this one is and restarts; 'both' (Mac) installs it beside this one, named by version. */
+async function installUpdate(mode: 'replace' | 'both'): Promise<string> {
+  const update = ready;
+  if (!update) throw new Error('Download the update first');
+  if (!isMac) {
+    // The normal installer takes over; it closes and replaces the installed copy.
+    const problem = await shell.openPath(update.file);
+    if (problem) throw new Error(problem);
+    setTimeout(() => app.quit(), 500);
+    return 'restarting';
+  }
+  const target = updateTarget()!;
+  if (mode === 'both') {
+    const path = await keepBoth(update.staged!, target, update.version);
+    ready = null;
+    await fsp.rm(update.file, { force: true });
+    shell.showItemInFolder(path);
+    return basename(path);
+  }
+  const previous = await replaceApp(update.staged!, target);
+  ready = null;
+  await fsp.rm(update.file, { force: true });
+  reopenAfterExit(target, previous);
+  setTimeout(() => app.exit(0), 300);
+  return 'restarting';
 }
 
 const recheckAfterMs = (): number => Number(!app.isPackaged && process.env.TAVRIX_UPDATE_RECHECK_MS) || HOUR;
@@ -580,6 +645,17 @@ function registerIpc(): void {
     const url = openTarget(pendingUpdate, kind === 'notes' ? 'notes' : 'download');
     if (url) await shell.openExternal(url);
   });
+  ipcMain.handle('update:download', (e) => {
+    let last = 0;
+    return downloadUpdate((done, total) => {
+      const now = Date.now();
+      if (now - last < 100 && done < total) return;
+      last = now;
+      notify(e.sender, 'update:progress', done, total);
+    });
+  });
+  ipcMain.handle('update:cancel', () => downloading?.abort());
+  ipcMain.handle('update:install', (_e, mode: unknown) => installUpdate(mode === 'both' ? 'both' : 'replace'));
   ipcMain.handle('update:later', () => {
     laterVersion = pendingUpdate?.latest ?? null;
     pendingUpdate = null;
@@ -738,6 +814,14 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+let cleaned = false;
+app.on('will-quit', (e) => {
+  if (cleaned || !ready || !isMac) return; // downloaded but not installed: do not leave the unpacked copy behind
+  e.preventDefault();
+  cleaned = true;
+  void discardReady().finally(() => app.quit());
 });
 
 app.on('window-all-closed', () => {

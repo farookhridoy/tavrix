@@ -9,6 +9,8 @@ export interface UpdateInfo {
   releaseUrl: string;
   /** Direct link to the installer for this computer (macOS .dmg or Windows .exe) when the release has one. */
   downloadUrl?: string;
+  /** SHA-256 GitHub lists for that file; without it the app does not install the update itself. */
+  sha256?: string;
   notes: string;
 }
 
@@ -52,19 +54,22 @@ export type FetchLike = (url: string, init: { headers: Record<string, string>; s
 interface Asset {
   name?: unknown;
   browser_download_url?: unknown;
+  digest?: unknown;
 }
 
 /**
  * The installer for this computer: a .dmg on macOS, an .exe on Windows. Prefer the one built for this CPU
  * ('arm64' | 'x64'), then a universal one, then any of the right kind.
  */
-export function pickInstaller(assets: unknown, arch: string, platform: string = process.platform): string | undefined {
+export function pickInstaller(assets: unknown, arch: string, platform: string = process.platform): { url: string; sha256?: string } | undefined {
   if (!Array.isArray(assets)) return undefined;
   const ext = platform === 'win32' ? 'exe' : 'dmg';
   const files = (assets as Asset[]).filter((a) => typeof a?.name === 'string' && new RegExp(`\\.${ext}$`, 'i').test(a.name) && isTrustedUrl(a.browser_download_url));
   const named = (re: RegExp) => files.find((a) => re.test(a.name as string));
   const best = named(new RegExp(`[-_.]${arch}\\.${ext}$`, 'i')) ?? named(/universal/i) ?? files[0];
-  return best?.browser_download_url as string | undefined;
+  if (!best) return undefined;
+  const digest = /^sha256:([0-9a-f]{64})$/i.exec(typeof best.digest === 'string' ? best.digest : '');
+  return { url: best.browser_download_url as string, sha256: digest?.[1].toLowerCase() };
 }
 
 export async function checkForUpdate(
@@ -100,13 +105,15 @@ export async function checkForUpdate(
   if (!latest) return { kind: 'error', message: `The latest release has an unrecognised version tag (${tag || 'missing'})` };
   if (!isNewer(latest, have)) return { kind: 'current', current, latest: latest.join('.') };
   if (!isTrustedUrl(body.html_url)) return { kind: 'error', message: 'The latest release points somewhere other than this project; ignoring it' };
+  const installer = pickInstaller(body.assets, arch, platform);
   return {
     kind: 'available',
     info: {
       current,
       latest: latest.join('.'),
       releaseUrl: body.html_url,
-      downloadUrl: pickInstaller(body.assets, arch, platform),
+      downloadUrl: installer?.url,
+      sha256: installer?.sha256,
       notes: typeof body.body === 'string' ? body.body.slice(0, 1500) : '',
     },
   };

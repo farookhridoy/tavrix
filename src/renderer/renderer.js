@@ -272,7 +272,7 @@ const TERM_THEMES = {
 };
 
 /** The colours a user can change, with the names shown in the settings. The second list is what programs like `ls` use. */
-const MAIN_COLORS = [['foreground', 'Text'], ['background', 'Background'], ['cursor', 'Cursor'], ['selectionBackground', 'Selection']];
+const MAIN_COLORS = [['foreground', 'Text color'], ['background', 'Background'], ['cursor', 'Cursor color'], ['selectionBackground', 'Selected text']];
 const ANSI_COLORS = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white']
   .flatMap((c) => [[c, c[0].toUpperCase() + c.slice(1)], ['bright' + c[0].toUpperCase() + c.slice(1), 'Bright ' + c]]);
 
@@ -355,48 +355,84 @@ function terminalFields(root, prefix, { withDefault }) {
 /** Colours chosen in each open form, by form prefix; only the changed ones. */
 const formColors = {};
 
+/** Ready-made choices for each dropdown: light ones to write with, dark ones to write on. */
+const TEXT_CHOICES = [['White', '#ffffff'], ['Light gray', '#d4d4d4'], ['Gray', '#8a8a8a'], ['Black', '#000000'], ['Green', '#2fb879'], ['Bright green', '#4ade80'], ['Lime', '#a6e22e'], ['Yellow', '#f5e663'], ['Amber', '#ffb000'], ['Orange', '#ff8c42'], ['Red', '#ff5555'], ['Pink', '#ff79c6'], ['Purple', '#bd93f9'], ['Blue', '#5aa9ff'], ['Sky blue', '#8be9fd'], ['Teal', '#2bb3b1']];
+const BACK_CHOICES = [['Black', '#000000'], ['Charcoal', '#1e1e1e'], ['Dark gray', '#2d2d2d'], ['Navy', '#141726'], ['Dark blue', '#0b2545'], ['Dark teal', '#002b36'], ['Dark green', '#0d2818'], ['Dark purple', '#241b3a'], ['Dark red', '#2d1216'], ['White', '#ffffff'], ['Cream', '#fdf6e3'], ['Light gray', '#ececec']];
+const SELECT_CHOICES = [['Blue', '#264f78'], ['Gray', '#4a4a4a'], ['Green', '#1f5c3f'], ['Purple', '#4b3a78'], ['Orange', '#7a4a1e'], ['Red', '#7a2530'], ['Light blue', '#add6ff'], ['Light yellow', '#fff3a3']];
+const choicesFor = (key) => (key === 'background' ? BACK_CHOICES : key === 'selectionBackground' ? SELECT_CHOICES : TEXT_CHOICES);
+
 function colorFields(root, prefix) {
   const box = el('div', 'colors');
   box.id = `${prefix}-colors`;
-  const group = (title, list, cls) => {
-    const g = el('div', cls);
-    for (const [key, label] of list) {
-      const cell = el('div', 'color');
-      cell.dataset.key = key;
-      const l = el('label');
-      const input = el('input');
-      input.type = 'color';
-      input.oninput = () => setColors(prefix, { ...formColors[prefix], [key]: input.value });
-      l.append(input, el('span', '', label));
-      const undo = el('button', 'undo', '↺');
-      undo.type = 'button';
-      undo.title = `Use the theme's color for ${label.toLowerCase()}`;
-      undo.setAttribute('aria-label', undo.title);
-      undo.onclick = () => { const { [key]: _gone, ...rest } = formColors[prefix]; setColors(prefix, rest); };
-      cell.append(l, undo);
-      g.append(cell);
-    }
-    box.append(el('div', 'ctitle', title), g);
+  const option = (value, name, color) => {
+    const o = el('option');
+    o.value = value;
+    const dot = el('span', 'dot');
+    if (color) dot.style.background = color;
+    o.append(dot, el('span', '', name));
+    return o;
   };
-  group('Colors', MAIN_COLORS, 'cgrid main');
-  group('Colors used by programs (ls, git, prompts…)', ANSI_COLORS, 'cgrid ansi');
+  const row = (key, label) => {
+    const cell = el('div', 'color');
+    cell.dataset.key = key;
+    const l = el('label', 'tfield');
+    const pick = el('select', 'cpick');
+    const face = el('button');
+    face.append(document.createElement('selectedcontent'));
+    pick.append(face, option('', 'Theme color'));
+    for (const [name, color] of choicesFor(key)) pick.append(option(color, name, color));
+    pick.append(option('custom', 'Custom…'));
+    const input = el('input');
+    input.type = 'color';
+    input.title = `Choose any color for ${label.toLowerCase()}`;
+    input.setAttribute('aria-label', input.title);
+    const set = (color) => {
+      const { [key]: _old, ...rest } = formColors[prefix];
+      setColors(prefix, color ? { ...rest, [key]: color } : rest);
+    };
+    pick.onchange = () => {
+      if (pick.value !== 'custom') { set(pick.value); return; }
+      cell.classList.add('picking');
+      set(input.value); // start from the color it has now
+      try { input.showPicker(); } catch { input.focus(); }
+    };
+    input.oninput = () => { cell.classList.add('picking'); set(input.value); };
+    l.append(el('span', '', label), pick);
+    cell.append(l, input);
+    return cell;
+  };
+  const more = el('details', 'cmore');
+  more.append(el('summary', '', 'More colors (used by ls, git, prompts…)'));
+  for (const [key, label] of ANSI_COLORS) more.append(row(key, label));
   const preview = el('pre', 'cpreview');
   const all = el('button', 'creset', 'Use the theme’s colors');
   all.type = 'button';
   all.onclick = () => setColors(prefix, {});
-  box.append(preview, all);
+  box.append(...MAIN_COLORS.map(([key, label]) => row(key, label)), more, preview, all);
   root.append(box);
 }
 
 /** Show a form's colours: its own on top of the chosen theme (or, for a session left on Default, the global look). */
 function setColors(prefix, colors) {
   formColors[prefix] = colors;
-  const theme = themeOf(mergePrefs({ ...($(`${prefix}-theme`).value ? { theme: $(`${prefix}-theme`).value } : {}), colors }));
+  const look = (c) => themeOf(mergePrefs({ ...($(`${prefix}-theme`).value ? { theme: $(`${prefix}-theme`).value } : {}), colors: c }));
+  const theme = look(colors);
+  // Without the form's own colors. The global form edits the global colors, so for it that is the bare theme.
+  const baseTheme = prefix === 'st' ? themeOf({ theme: $(`${prefix}-theme`).value, colors: {} }) : look({});
   const box = $(`${prefix}-colors`);
   for (const cell of box.querySelectorAll('.color')) {
     const { key } = cell.dataset;
+    const own = colors[key];
+    const listed = choicesFor(key).some(([, c]) => c === own);
+    if (!own) cell.classList.remove('picking');
+    const custom = Boolean(own) && (!listed || cell.classList.contains('picking'));
+    const pick = cell.querySelector('select');
     cell.querySelector('input').value = theme[key];
-    cell.classList.toggle('custom', key in colors);
+    cell.classList.toggle('custom', custom);
+    // Show the real color beside "Theme color" and "Custom…" too.
+    for (const dot of pick.querySelectorAll('option[value=""] .dot, option[value="custom"] .dot')) dot.style.background = dot.closest('option').value ? (custom ? own : '') : baseTheme[key];
+    pick.selectedIndex = -1; // so the closed box redraws its color even when the choice stays the same
+    pick.value = custom ? 'custom' : own || '';
   }
   box.querySelector('.creset').disabled = !Object.keys(colors).length;
   const preview = box.querySelector('.cpreview');
@@ -1927,10 +1963,67 @@ window.api.onHelp((what) => (what === 'tour' ? startTour(0) : openManual()));
 
 /* ---------- update notice ---------- */
 
-window.api.update.onAvailable((info) => {
-  $('updateMsg').textContent = `Tavrix ${info.latest} is available (you have ${info.current}).`;
+let update = null;
+
+/** The bar's steps: offer → get (downloading) → ready (choose replace or keep both) → restarting; failed offers the browser instead. */
+function showUpdate(step, text) {
   $('update').hidden = false;
+  $('updateMsg').textContent = text;
+  const show = {
+    offer: update.canInstall ? ['updGet', 'updNotes', 'updLater', 'updSkip'] : ['updDownload', 'updNotes', 'updLater', 'updSkip'],
+    get: ['updCancel'],
+    ready: update.keepBoth ? ['updReplace', 'updBoth', 'updLater'] : ['updReplace', 'updLater'],
+    done: ['updLater'],
+    failed: ['updGet', 'updDownload', 'updLater'],
+    busy: [],
+  }[step];
+  for (const b of $('update').querySelectorAll('button')) b.hidden = !show.includes(b.id);
+  $('updLater').textContent = step === 'done' ? 'Close' : 'Later';
+  $('updProgress').hidden = step !== 'get';
+  update.step = step;
+}
+
+const updateFailed = (err) => showUpdate('failed', 'The update did not work: ' + cleanError(err) + '. Your Tavrix is unchanged.');
+
+window.api.update.onAvailable((info) => {
+  if (update && update.latest === info.latest && update.step !== 'offer' && !$('update').hidden) return; // already under way
+  update = info;
+  showUpdate('offer', `Tavrix ${info.latest} is available (you have ${info.current}).`);
 });
+window.api.update.onProgress((done, total) => {
+  if (update?.step !== 'get') return;
+  $('updProgress').value = total ? done / total : 0;
+  $('updateMsg').textContent = done < total || !total ? `Downloading Tavrix ${update.latest}: ${human(done)}${total ? ' of ' + human(total) : ''}` : 'Checking the download…';
+});
+$('updGet').onclick = async () => {
+  $('updProgress').value = 0;
+  showUpdate('get', `Downloading Tavrix ${update.latest}…`);
+  try {
+    await window.api.update.download();
+    showUpdate('ready', `Tavrix ${update.latest} is ready. ${update.keepBoth ? 'Replace this version, or keep both?' : 'The installer replaces this version.'}`);
+  } catch (err) {
+    if (cleanError(err) === 'Cancelled') showUpdate('offer', `Tavrix ${update.latest} is available (you have ${update.current}).`);
+    else updateFailed(err);
+  }
+};
+$('updCancel').onclick = () => window.api.update.cancel();
+$('updReplace').onclick = async () => {
+  const dirty = tabs.flatMap((t) => t.docs).filter((d) => d.dirty).length;
+  const open = tabs.filter((t) => t.sid).length;
+  const warn = [dirty && `discard unsaved changes in ${dirty} file${dirty === 1 ? '' : 's'}`, open && `close ${open} open connection${open === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
+  if (warn && !confirm(`Restarting Tavrix will ${warn}. Continue?`)) return;
+  try {
+    showUpdate('busy', 'Installing, then Tavrix restarts…');
+    await window.api.update.install('replace');
+  } catch (err) { updateFailed(err); }
+};
+$('updBoth').onclick = async () => {
+  try {
+    showUpdate('busy', 'Installing…');
+    const name = await window.api.update.install('both');
+    showUpdate('done', `Installed as “${name.replace(/\.app$/, '')}”. This version stays as it is; both use the same saved sessions.`);
+  } catch (err) { updateFailed(err); }
+};
 $('updDownload').onclick = () => window.api.update.open('download');
 $('updNotes').onclick = () => window.api.update.open('notes');
 $('updLater').onclick = async () => { await window.api.update.later(); $('update').hidden = true; };

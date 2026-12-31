@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0
+- **Updates inside the app.** **Update now** downloads the new version with a progress bar; nothing opens in the browser. Then choose **Replace and restart**, or **Keep both** (Mac) to install it beside this one with its number in the name. On Windows the normal installer opens and replaces the old version. The download must match the checksum GitHub lists for the release, or it is deleted. You are asked first if open connections or unsaved files would be closed.
+- **Simpler colors.** Text, background, cursor and selected text are now dropdowns of ready-made colors, with **Theme color** to go back and **Custom…** for any other. The 16 colors used by programs are under **More colors**.
+- Building Tavrix from source no longer leaves extra copies of the app that show up in Spotlight.
+
 ## 1.11.0
 - **Delete selected text in the terminal.** Select part of the command you are typing, or everything with **⌘A** (**Ctrl+Shift+A** on Windows), and press **Backspace** or **Delete**: it goes in one step. Output that is already printed stays.
 - **Check for Updates…** is now in the **Help** menu too.
