@@ -1,0 +1,28 @@
+name: Probe
+on: { push: { branches: [windows-lockdown] } }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { case: ['fresh-1.9.0', 'fresh-1.12.0', 'upgrade-1.9.0-1.12.0', 'running-1.9.0-1.12.0'] } }
+    steps:
+      - shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}', CASE: '${{ matrix.case }}' }
+        run: |
+          $kind, $versions = $env:CASE -split '-'
+          foreach ($v in $versions) { gh release download "v$v" --repo farookhridoy/tavrix -p '*x64.exe' }
+          auditpol /set /subcategory:"{0CCE922B-69AE-11D9-BED3-505054503030}" /success:enable
+          reg add HKLM\Software\Microsoft\Windows\CurrentVersion\Policies\System\Audit /v ProcessCreationIncludeCmdLine_Enabled /t REG_DWORD /d 1 /f
+          $dir = "$env:LOCALAPPDATA\Programs\Tavrix"
+          foreach ($v in $versions) {
+            if ($kind -eq 'running' -and $v -ne $versions[0]) { Start-Process "$dir\Tavrix.exe"; Start-Sleep 12 }
+            $t = Get-Date
+            $p = Start-Process ".\Tavrix-$v-x64.exe" -ArgumentList '/S' -PassThru
+            if (-not $p.WaitForExit(150000)) { Write-Host 'TIMEOUT' }
+            Start-Sleep 3
+            Write-Host "##### $v exit $($p.ExitCode)"
+            Get-WinEvent -FilterHashtable @{LogName='Security';Id=4688;StartTime=$t} -ErrorAction SilentlyContinue | Sort-Object TimeCreated | ForEach-Object {
+              $d=@{}; ([xml]$_.ToXml()).Event.EventData.Data | ForEach-Object { $d[$_.Name]=$_.'#text' }
+              if ("$($d.ParentProcessName) $($d.NewProcessName)" -match 'Tavrix|uninstaller|Un_|nsis|ns\w+\.tmp') { "$($d.ParentProcessName | Split-Path -Leaf) -> $($d.CommandLine)" } }
+          }
