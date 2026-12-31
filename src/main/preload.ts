@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('api', {
   connect: (input: unknown) => ipcRenderer.invoke('ssh:connect', input),
   openShell: (id: string, cols: number, rows: number) => ipcRenderer.invoke('ssh:open-shell', id, cols, rows),
   write: (id: string, shellId: string, data: string) => ipcRenderer.send('ssh:write', id, shellId, data),
+  shellState: (id: string, shellId: string) => ipcRenderer.invoke('ssh:shell-state', id, shellId),
+  changeDir: (id: string, shellId: string, path: string) => ipcRenderer.invoke('ssh:cd', id, shellId, path),
   resize: (id: string, shellId: string, cols: number, rows: number) => ipcRenderer.send('ssh:resize', id, shellId, cols, rows),
   closeShell: (id: string, shellId: string) => ipcRenderer.send('ssh:close-shell', id, shellId),
   forwards: {

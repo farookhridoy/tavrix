@@ -41,7 +41,8 @@ Tavrix connects to your servers over SSH and gives you everything you reach for 
 
 | | |
 |---|---|
-| **Terminal** | Several shells on one connection, split side by side or stacked, resizable by dragging. Themes, fonts, scrollback. |
+| **Terminal** | Several shells on one connection, split side by side or stacked, resizable by dragging. Themes, your own colors, fonts, scrollback. |
+| **Folder sync** | Click a folder and the terminal goes there; `cd` and the file panel follows. One button turns it off. |
 | **File manager** | Click to open folders, drag files from Finder or File Explorer to upload, right-click to download, rename, change permissions or delete. Permissions are kept, so scripts stay executable. |
 | **Editor** | A tab per open file, syntax highlighting, auto-save, a warning if the file changed on the server, one-click *make executable*, and a full-screen mode. |
 | **Sessions** | Saved in folders. Passwords and key passphrases are encrypted with your system's secure storage (the macOS Keychain, or Windows' own protection). Import hosts from `~/.ssh/config`. |
@@ -207,7 +208,7 @@ Save commands you type often. A multi-line snippet is pasted as one block, and n
 
 ### Settings
 
-Open with the **⚙** button or **⌘,** (**Ctrl+,** on Windows). Font, size, theme (Tavrix Dark, Light, Solarized Dark, Dracula, Monokai), scrollback, cursor, copy on select, and connection defaults. Changes apply to open terminals immediately, and any session can override them.
+Open with the **⚙** button or **⌘,** (**Ctrl+,** on Windows). Font, size, theme (Tavrix Dark, Light, Solarized Dark, Dracula, Monokai, Midnight Green), your own colors, scrollback, cursor, copy on select, and connection defaults. Changes apply to open terminals immediately, and any session can override them.
 
 <p align="center">
   <img src="docs/images/settings.png" alt="The Settings window" width="400">

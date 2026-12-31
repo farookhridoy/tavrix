@@ -1,14 +1,24 @@
 /** Terminal appearance and connection options: defaults, limits, and sanitising of anything that came from the UI or disk. */
 
-export const THEMES = ['tavrix-dark', 'light', 'solarized-dark', 'dracula', 'monokai'] as const;
+export const THEMES = ['tavrix-dark', 'light', 'solarized-dark', 'dracula', 'monokai', 'midnight-green'] as const;
 export type ThemeName = (typeof THEMES)[number];
 export const CURSORS = ['block', 'bar', 'underline'] as const;
 export type CursorStyle = (typeof CURSORS)[number];
+
+/** Colours that can be changed on top of a theme; the names are xterm.js's own. */
+export const COLOR_KEYS = [
+  'foreground', 'background', 'cursor', 'selectionBackground',
+  'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
+  'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite',
+] as const;
+export type TerminalColors = Partial<Record<(typeof COLOR_KEYS)[number], string>>;
 
 export interface TerminalPrefs {
   fontFamily: string;
   fontSize: number;
   theme: ThemeName;
+  /** Colours chosen by the user; the theme supplies the rest. */
+  colors: TerminalColors;
   scrollback: number;
   cursorStyle: CursorStyle;
   cursorBlink: boolean;
@@ -20,6 +30,7 @@ export const DEFAULT_TERMINAL: TerminalPrefs = {
   fontFamily: 'Menlo, Monaco, Consolas, "Cascadia Mono", "Courier New", monospace',
   fontSize: 13,
   theme: 'tavrix-dark',
+  colors: {},
   scrollback: 5000,
   cursorStyle: 'block',
   cursorBlink: true,
@@ -46,6 +57,13 @@ const bool = (v: unknown): boolean | undefined => (typeof v === 'boolean' ? v : 
 const fontList = (v: unknown): string | undefined =>
   typeof v === 'string' && v.trim() && v.length <= 120 && /^[\w ,'".-]+$/.test(v) ? v.trim() : undefined;
 
+/** Known colour names with #rrggbb values; undefined when there is no colour set at all, {} when it was cleared. */
+const colors = (v: unknown): TerminalColors | undefined => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  return Object.fromEntries(COLOR_KEYS.flatMap((k) => (typeof o[k] === 'string' && /^#[0-9a-f]{6}$/i.test(o[k]) ? [[k, o[k].toLowerCase()]] : [])));
+};
+
 /** Keep only valid fields. Anything missing or out of range is left out so the caller's default applies. */
 export function sanitizeTerminal(input: unknown): Partial<TerminalPrefs> {
   const o = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
@@ -53,6 +71,7 @@ export function sanitizeTerminal(input: unknown): Partial<TerminalPrefs> {
     fontFamily: fontList(o.fontFamily),
     fontSize: clampInt(o.fontSize, 8, 32),
     theme: oneOf(o.theme, THEMES),
+    colors: colors(o.colors),
     scrollback: clampInt(o.scrollback, 0, 100_000),
     cursorStyle: oneOf(o.cursorStyle, CURSORS),
     cursorBlink: bool(o.cursorBlink),

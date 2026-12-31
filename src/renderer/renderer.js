@@ -268,21 +268,38 @@ const TERM_THEMES = {
   'solarized-dark': { label: 'Solarized Dark', background: '#002b36', foreground: '#839496', cursor: '#93a1a1', selectionBackground: '#073642', ...ANSI(['#073642', '#dc322f', '#859900', '#b58900', '#268bd2', '#d33682', '#2aa198', '#eee8d5', '#586e75', '#cb4b16', '#586e75', '#657b83', '#839496', '#6c71c4', '#93a1a1', '#fdf6e3']) },
   dracula: { label: 'Dracula', background: '#282a36', foreground: '#f8f8f2', cursor: '#f8f8f2', selectionBackground: '#44475a', ...ANSI(['#21222c', '#ff5555', '#50fa7b', '#f1fa8c', '#bd93f9', '#ff79c6', '#8be9fd', '#f8f8f2', '#6272a4', '#ff6e6e', '#69ff94', '#ffffa5', '#d6acff', '#ff92df', '#a4ffff', '#ffffff']) },
   monokai: { label: 'Monokai', background: '#272822', foreground: '#f8f8f2', cursor: '#f8f8f0', selectionBackground: '#49483e', ...ANSI(['#272822', '#f92672', '#a6e22e', '#f4bf75', '#66d9ef', '#ae81ff', '#a1efe4', '#f8f8f2', '#75715e', '#f92672', '#a6e22e', '#f4bf75', '#66d9ef', '#ae81ff', '#a1efe4', '#f9f8f5']) },
+  'midnight-green': { label: 'Midnight Green', background: '#141726', foreground: '#2fb879', cursor: '#2fb879', selectionBackground: '#2a3a52', ...ANSI(['#1c2033', '#e5534b', '#2fb879', '#d7ba5a', '#3d8fd6', '#b57edc', '#2bb3b1', '#c9d1d9', '#5c6480', '#ff7b72', '#56d99a', '#f0d67a', '#6cb2f2', '#d2a8ff', '#56d4d2', '#ffffff']) },
 };
+
+/** The colours a user can change, with the names shown in the settings. The second list is what programs like `ls` use. */
+const MAIN_COLORS = [['foreground', 'Text'], ['background', 'Background'], ['cursor', 'Cursor'], ['selectionBackground', 'Selection']];
+const ANSI_COLORS = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white']
+  .flatMap((c) => [[c, c[0].toUpperCase() + c.slice(1)], ['bright' + c[0].toUpperCase() + c.slice(1), 'Bright ' + c]]);
 
 // Replaced by the saved settings as soon as they arrive; these only cover the first instant.
 let settings = {
-  terminal: { fontFamily: 'Menlo, Monaco, Consolas, "Cascadia Mono", "Courier New", monospace', fontSize: 13, theme: 'tavrix-dark', scrollback: 5000, cursorStyle: 'block', cursorBlink: true, copyOnSelect: false },
+  terminal: { fontFamily: 'Menlo, Monaco, Consolas, "Cascadia Mono", "Courier New", monospace', fontSize: 13, theme: 'tavrix-dark', colors: {}, scrollback: 5000, cursorStyle: 'block', cursorBlink: true, copyOnSelect: false },
   connection: { keepAliveSec: 30, compression: false, connectTimeoutSec: 20 },
   defaults: null,
 };
 
 /** Global terminal settings with this session's overrides on top. */
-const effectivePrefs = (tab) => ({ ...settings.terminal, ...(tab?.termOverride || {}) });
+const effectivePrefs = (tab) => mergePrefs(tab?.termOverride);
+/** A session that picks its own theme gets that theme as it is; the global custom colours belong to the global theme. */
+function mergePrefs(own) {
+  const o = own || {};
+  return { ...settings.terminal, ...o, colors: { ...(o.theme ? {} : settings.terminal.colors), ...o.colors } };
+}
+/** An xterm theme: the named theme with the user's colours on top. */
+function themeOf(prefs) {
+  const { label, ...base } = TERM_THEMES[prefs.theme] || TERM_THEMES['tavrix-dark'];
+  const theme = { ...base, ...prefs.colors };
+  return { ...theme, cursorAccent: theme.background };
+}
 
 function termOptions(prefs) {
   const family = /monospace/i.test(prefs.fontFamily) ? prefs.fontFamily : prefs.fontFamily + ', monospace';
-  return { fontFamily: family, fontSize: prefs.fontSize, cursorStyle: prefs.cursorStyle, cursorBlink: prefs.cursorBlink, scrollback: prefs.scrollback, theme: TERM_THEMES[prefs.theme] || TERM_THEMES['tavrix-dark'] };
+  return { fontFamily: family, fontSize: prefs.fontSize, cursorStyle: prefs.cursorStyle, cursorBlink: prefs.cursorBlink, scrollback: prefs.scrollback, theme: themeOf(prefs) };
 }
 
 function applyPrefsToPane(tab, pane) {
@@ -325,7 +342,9 @@ function terminalFields(root, prefix, { withDefault }) {
   root.append(dl);
   const size = add('Font size', el('input'), 'size');
   size.type = 'number'; size.min = 8; size.max = 32; size.placeholder = withDefault ? 'default' : '';
-  add('Theme', select(Object.entries(TERM_THEMES).map(([k, t]) => [k, t.label])), 'theme');
+  const theme = add('Theme', select(Object.entries(TERM_THEMES).map(([k, t]) => [k, t.label])), 'theme');
+  theme.onchange = () => setColors(prefix, {}); // a theme is a whole set of colours: start from it afresh
+  colorFields(root, prefix);
   const sb = add('Scrollback lines', el('input'), 'scrollback');
   sb.type = 'number'; sb.min = 0; sb.max = 100000; sb.placeholder = withDefault ? 'default' : '';
   add('Cursor', select([['block', 'Block'], ['bar', 'Bar'], ['underline', 'Underline']]), 'cursor');
@@ -333,10 +352,70 @@ function terminalFields(root, prefix, { withDefault }) {
   add('Copy on select', select([['true', 'Yes'], ['false', 'No']]), 'copy');
 }
 
+/** Colours chosen in each open form, by form prefix; only the changed ones. */
+const formColors = {};
+
+function colorFields(root, prefix) {
+  const box = el('div', 'colors');
+  box.id = `${prefix}-colors`;
+  const group = (title, list, cls) => {
+    const g = el('div', cls);
+    for (const [key, label] of list) {
+      const cell = el('div', 'color');
+      cell.dataset.key = key;
+      const l = el('label');
+      const input = el('input');
+      input.type = 'color';
+      input.oninput = () => setColors(prefix, { ...formColors[prefix], [key]: input.value });
+      l.append(input, el('span', '', label));
+      const undo = el('button', 'undo', '↺');
+      undo.type = 'button';
+      undo.title = `Use the theme's color for ${label.toLowerCase()}`;
+      undo.setAttribute('aria-label', undo.title);
+      undo.onclick = () => { const { [key]: _gone, ...rest } = formColors[prefix]; setColors(prefix, rest); };
+      cell.append(l, undo);
+      g.append(cell);
+    }
+    box.append(el('div', 'ctitle', title), g);
+  };
+  group('Colors', MAIN_COLORS, 'cgrid main');
+  group('Colors used by programs (ls, git, prompts…)', ANSI_COLORS, 'cgrid ansi');
+  const preview = el('pre', 'cpreview');
+  const all = el('button', 'creset', 'Use the theme’s colors');
+  all.type = 'button';
+  all.onclick = () => setColors(prefix, {});
+  box.append(preview, all);
+  root.append(box);
+}
+
+/** Show a form's colours: its own on top of the chosen theme (or, for a session left on Default, the global look). */
+function setColors(prefix, colors) {
+  formColors[prefix] = colors;
+  const theme = themeOf(mergePrefs({ ...($(`${prefix}-theme`).value ? { theme: $(`${prefix}-theme`).value } : {}), colors }));
+  const box = $(`${prefix}-colors`);
+  for (const cell of box.querySelectorAll('.color')) {
+    const { key } = cell.dataset;
+    cell.querySelector('input').value = theme[key];
+    cell.classList.toggle('custom', key in colors);
+  }
+  box.querySelector('.creset').disabled = !Object.keys(colors).length;
+  const preview = box.querySelector('.cpreview');
+  preview.style.background = theme.background;
+  preview.style.color = theme.foreground;
+  preview.textContent = '';
+  const add = (text, color, bold) => { const s = el('span', '', text); if (color) s.style.color = theme[color]; if (bold) s.style.fontWeight = 'bold'; preview.append(s); };
+  add('deploy@web-01', 'green', true); add(':'); add('/var/www', 'blue', true); add('$ ls -l\ndrwxr-xr-x 2 apache  4096 '); add('public', 'blue', true);
+  add('\n-rwxr-xr-x 1 apache  1338 '); add('deploy.sh', 'green', true); add('\n'); add('error: ', 'red', true); add('disk is 91% full '); add('(warning)', 'yellow');
+  const cursor = el('span', '', ' ');
+  cursor.style.background = theme.cursor;
+  preview.append('\n$ ', cursor);
+}
+
 function fillTerminalFields(prefix, p = {}) {
   const set = (id, v) => { $(`${prefix}-${id}`).value = v === undefined || v === null ? '' : String(v); };
   set('font', p.fontFamily); set('size', p.fontSize); set('theme', p.theme); set('scrollback', p.scrollback);
   set('cursor', p.cursorStyle); set('blink', p.cursorBlink); set('copy', p.copyOnSelect);
+  setColors(prefix, { ...p.colors });
 }
 
 /** Only the controls that were set; blank/Default ones are left out so the global value applies. */
@@ -345,6 +424,8 @@ function readTerminalFields(prefix) {
   const num = (id) => (v(id) === '' ? undefined : Number(v(id)));
   const flag = (id) => (v(id) === '' ? undefined : v(id) === 'true');
   const out = { fontFamily: v('font') || undefined, fontSize: num('size'), theme: v('theme') || undefined, scrollback: num('scrollback'), cursorStyle: v('cursor') || undefined, cursorBlink: flag('blink'), copyOnSelect: flag('copy') };
+  // For the global settings an empty set matters: it clears colours saved earlier.
+  if (prefix === 'st' || Object.keys(formColors[prefix]).length) out.colors = formColors[prefix];
   return Object.fromEntries(Object.entries(out).filter(([, x]) => x !== undefined));
 }
 
@@ -372,7 +453,7 @@ function createTab(title) {
   const aside = el('aside');
   const tools = el('div', 'ftools');
   const mkBtn = (label, title, fn) => { const b = el('button', '', label); b.title = title; b.onclick = fn; tools.appendChild(b); };
-  mkBtn('↑', 'Parent folder', () => tab.sid && browse(tab, parentPath(tab.cwd)));
+  mkBtn('↑', 'Parent folder', () => tab.sid && openFolder(tab, parentPath(tab.cwd)));
   mkBtn('⟳', 'Refresh', () => tab.sid && browse(tab, tab.cwd, { fresh: true }));
   mkBtn('+ File', 'New empty file', () => newFile(tab));
   mkBtn('+ Folder', 'New folder', () => newFolder(tab));
@@ -446,8 +527,12 @@ function createTab(title) {
   tab.cancelBtn.hidden = true;
   tab.cancelBtn.onclick = () => { tab.cancelBtn.disabled = true; window.api.cancelTransfer(tab.sid); };
   const sbtn = (label, title, fn, term = true) => { const b = el('button', term ? 'sb term' : 'sb', label); b.title = title; b.onclick = fn; return b; };
+  tab.syncOn = readPref('foldersync') !== '0';
+  tab.syncBtn = sbtn('', '', () => setFolderSync(tab, !tab.syncOn));
+  showSyncState(tab);
   tab.statusEl.append(
-    tab.msgEl, tab.progEl, tab.cancelBtn,
+    tab.msgEl, tab.progEl, tab.cancelBtn, tab.syncBtn,
+    sbtn('Colors', 'Terminal colors, font and theme', () => openSettings(true)),
     sbtn('Find', `Search the terminal scrollback (${IS_MAC ? '⌘F' : 'Ctrl+Shift+S'})`, () => tab.focused && openSearch(tab.focused)),
     sbtn('Split →', 'Split the terminal side by side', () => splitPane(tab, 'row')),
     sbtn('Split ↓', 'Split the terminal top and bottom', () => splitPane(tab, 'col')),
@@ -487,7 +572,7 @@ function createTab(title) {
 
 /** Add a terminal pane. With shell=false it is only a text area for messages (no remote shell). */
 async function addPane(tab, { shell = true } = {}) {
-  const pane = { el: el('div', 'tpane'), shellId: null };
+  const pane = { el: el('div', 'tpane'), shellId: null, watch: true };
   pane.term = new Terminal(termOptions(effectivePrefs(tab)));
   pane.el.style.background = termOptions(effectivePrefs(tab)).theme.background;
   pane.fit = new FitAddon.FitAddon();
@@ -514,8 +599,16 @@ async function addPane(tab, { shell = true } = {}) {
     }
     return k !== 'v';
   });
-  pane.el.addEventListener('mousedown', () => { tab.focused = pane; });
-  pane.term.onData((d) => tab.sid && pane.shellId && window.api.write(tab.sid, pane.shellId, d));
+  pane.el.addEventListener('mousedown', () => {
+    if (tab.focused === pane) return;
+    tab.focused = pane;
+    if (tab.syncOn && pane.folder && pane.folder !== tab.cwd) browse(tab, pane.folder); // the file panel follows the terminal in use
+  });
+  pane.term.onData((d) => {
+    if (!tab.sid || !pane.shellId) return;
+    window.api.write(tab.sid, pane.shellId, d);
+    noteTyped(pane, d);
+  });
   pane.term.onSelectionChange(() => {
     if (effectivePrefs(tab).copyOnSelect && !pane.searchBar && pane.term.hasSelection()) navigator.clipboard?.writeText(pane.term.getSelection()).catch(() => {});
   });
@@ -565,6 +658,83 @@ function openSearch(pane) {
   input.focus();
 }
 
+/* ---------- keeping the file panel and the terminal in the same folder ---------- */
+
+function showSyncState(tab) {
+  const b = tab.syncBtn;
+  b.textContent = tab.syncOn ? '⇄ Folder sync: on' : '⇄ Folder sync: off';
+  b.classList.toggle('on', tab.syncOn);
+  b.setAttribute('aria-pressed', String(tab.syncOn));
+  b.title = tab.syncOn
+    ? 'The file panel follows cd in the terminal, and opening a folder changes the terminal’s folder. Click to turn off.'
+    : 'Click to keep the file panel and the terminal in the same folder';
+}
+
+function setFolderSync(tab, on) {
+  tab.syncOn = on;
+  writePref('foldersync', on ? '1' : '0'); // the last choice is what new tabs start with
+  showSyncState(tab);
+  if (on && tab.focused?.shellId) { tab.focused.cwd = undefined; tab.focused.watch = true; checkFolder(tab, tab.focused); }
+}
+
+/** Something was typed. After Enter the folder may change, so watch it until the shell is back at its prompt and typing resumes. */
+function noteTyped(pane, d) {
+  if (/[\r\n]/.test(d)) { pane.watch = true; pane.expect = null; }
+  else if (pane.atPrompt) pane.watch = false;
+}
+
+/** Terminal output arrived: once it has been quiet for a moment, look where the shell is. Rarely while a program is running. */
+function noteOutput(tab, pane) {
+  if (!tab.syncOn || !pane.watch) return;
+  clearTimeout(pane.folderTimer);
+  const wait = (pane.checkedAt || 0) + (pane.atPrompt ? 500 : 2000) - Date.now();
+  pane.folderTimer = setTimeout(() => checkFolder(tab, pane), Math.max(200, wait));
+}
+
+async function checkFolder(tab, pane) {
+  clearTimeout(pane.folderTimer);
+  if (!tab.syncOn || !tab.sid || !pane.shellId) return;
+  if (pane.checking) { noteOutput(tab, pane); return; }
+  pane.checking = true;
+  let r;
+  try { r = await window.api.shellState(tab.sid, pane.shellId); } catch { return; } finally { pane.checking = false; pane.checkedAt = Date.now(); }
+  if (!tab.syncOn || !tab.panes.includes(pane)) return;
+  if (r.state === 'unsupported') return syncUnsupported(tab);
+  pane.atPrompt = r.state === 'prompt';
+  if (!r.cwd || r.cwd === pane.cwd) return;
+  pane.cwd = r.cwd;
+  if (Object.values(CD_REFUSED).includes(tab.msgEl.textContent)) tab.msgEl.textContent = ''; // no longer true
+  // Our own cd arrived. The shell reports the real folder; keep showing the path that was clicked (it may go through a link).
+  if (pane.expect) { pane.folder = pane.expect; pane.expect = null; return; }
+  pane.folder = r.cwd;
+  if (tab.focused === pane && r.cwd !== tab.cwd) browse(tab, r.cwd);
+}
+
+function syncUnsupported(tab) {
+  tab.syncOn = false; // for this tab only; the saved choice stays
+  showSyncState(tab);
+  tab.msgEl.textContent = 'Folder sync is off: this server does not let Tavrix see which folder the terminal is in';
+}
+
+const CD_REFUSED = {
+  busy: 'Terminal not moved: a program is running in it',
+  typing: 'Terminal not moved: unfinished text at its prompt',
+  'bad-path': 'Terminal not moved: this folder’s name contains control characters',
+};
+
+/** Open a folder because the user asked for it in the file panel; with folder sync on, the terminal goes there too. */
+async function openFolder(tab, path) {
+  if (!(await browse(tab, path))) return;
+  const pane = tab.focused;
+  if (!tab.syncOn || !tab.sid || !pane?.shellId) return;
+  let r;
+  try { r = await window.api.changeDir(tab.sid, pane.shellId, path); } catch { return; }
+  if (r === 'unsupported') return syncUnsupported(tab);
+  if (r === 'ok') { pane.expect = path; pane.watch = true; tab.msgEl.textContent = ''; noteOutput(tab, pane); }
+  else if (r === 'same') { pane.folder = path; tab.msgEl.textContent = ''; }
+  else tab.msgEl.textContent = CD_REFUSED[r] || '';
+}
+
 function splitPane(tab, dir) {
   if (!tab.sid) return;
   tab.termEl.className = 'terms ' + dir; // one direction per tab: all panes sit in a row or a column
@@ -573,6 +743,7 @@ function splitPane(tab, dir) {
 }
 
 function removePane(tab, pane) {
+  clearTimeout(pane.folderTimer);
   pane.term.dispose();
   pane.el.remove();
   tab.panes.splice(tab.panes.indexOf(pane), 1);
@@ -652,7 +823,7 @@ function renderDir(tab, path, items) {
   const frag = document.createDocumentFragment();
   if (path !== '/') {
     const up = el('li', '', '📁 ..');
-    up.onclick = () => browse(tab, parentPath(path));
+    up.onclick = () => openFolder(tab, parentPath(path));
     frag.appendChild(up);
   }
   const select = (li) => {
@@ -665,13 +836,13 @@ function renderDir(tab, path, items) {
     li.append(el('span', '', (e.isDir ? '📁 ' : e.isLink ? '🔗 ' : '📄 ') + e.name), el('small', '', e.isDir ? '' : human(e.size)));
     const full = joinPath(path, e.name);
     // A folder opens on one click; a file is selected on click and opened in the editor on double-click.
-    li.onclick = () => (e.isDir ? browse(tab, full) : select(li));
+    li.onclick = () => (e.isDir ? openFolder(tab, full) : select(li));
     if (!e.isDir) li.ondblclick = () => openFile(tab, full);
     li.oncontextmenu = (ev) => {
       ev.preventDefault();
       select(li);
       showMenu(ev.clientX, ev.clientY, [
-        { label: e.isDir ? 'Open folder' : 'Edit', run: () => (e.isDir ? browse(tab, full) : openFile(tab, full)) },
+        { label: e.isDir ? 'Open folder' : 'Edit', run: () => (e.isDir ? openFolder(tab, full) : openFile(tab, full)) },
         { label: 'Download…', run: () => download(tab, [full]) },
         '-',
         { label: 'Rename…', run: () => renameEntry(tab, e, full) },
@@ -688,7 +859,7 @@ function renderDir(tab, path, items) {
  * Open a folder. A folder seen before is shown immediately from memory and refreshed in the background; otherwise the
  * path updates at once and the list dims if the server is slow. Only the newest navigation may touch the screen, so a
  * slow reply for a folder you already left cannot overwrite the one you are in. `fresh` skips the remembered list
- * (used after changes made by this app).
+ * (used after changes made by this app). Resolves to true if the folder was opened and is still the one wanted.
  */
 async function browse(tab, path, { fresh = false } = {}) {
   if (!tab.sid) return;
@@ -703,6 +874,7 @@ async function browse(tab, path, { fresh = false } = {}) {
     const sig = rememberDir(tab, path, items);
     if (!cached || cached.sig !== sig) renderDir(tab, path, items);
     else tab.cwdEl.textContent = path;
+    return true;
   } catch (err) {
     if (seq !== tab.browseSeq) return;
     tab.cwdEl.textContent = tab.cwd;
@@ -1141,7 +1313,8 @@ async function connect(input, title) {
         sftpMessage(tab, 'Files only', IS_MAC ? 'Pick a file on the left to edit it. Drag files from Finder onto the list to upload them, or right-click for more.' : 'Pick a file on the left to edit it. Drag files from File Explorer onto the list to upload them, or right-click for more.');
         return;
       }
-      await addPane(tab);
+      const pane = await addPane(tab);
+      if (startDir) pane.expect = startDir; // typed by the app; the panel already shows it
       return;
     } catch (err) {
       const text = String(err.message || err);
@@ -1183,8 +1356,9 @@ window.api.onNeedSecret((q) => {
 });
 
 window.api.onData((id, shellId, d) => {
-  const { pane } = paneByShell(id, shellId);
+  const { tab, pane } = paneByShell(id, shellId);
   pane?.term.write(d);
+  if (pane) noteOutput(tab, pane);
 });
 window.api.onShellClosed((id, shellId) => {
   const { tab, pane } = paneByShell(id, shellId);
@@ -1414,12 +1588,13 @@ function fillSettings(s) {
   $('set-timeout').value = s.connection.connectTimeoutSec;
 }
 
-function openSettings() {
+function openSettings(colors = false) {
   fillSettings(settings);
   $('settings').showModal();
+  if (colors === true) $('st-theme').scrollIntoView();
 }
-window.api.settings.onOpen(openSettings);
-$('gear').onclick = openSettings;
+window.api.settings.onOpen(() => openSettings());
+$('gear').onclick = () => openSettings();
 $('set-cancel').onclick = () => $('settings').close();
 $('set-reset').onclick = () => { if (settings.defaults) fillSettings(settings.defaults); };
 $('setForm').onsubmit = async (ev) => {
@@ -1556,6 +1731,7 @@ function insertSnippet(sn) {
   const body = sn.text.replace(/\r?\n$/, '').replace(/\r?\n/g, '\r');
   const text = body.includes('\r') ? '\x1b[200~' + body + '\x1b[201~' : body;
   window.api.write(tab.sid, pane.shellId, text + (sn.run ? '\r' : ''));
+  noteTyped(pane, sn.run ? '\r' : text);
   pane.term.focus();
 }
 
@@ -1602,9 +1778,10 @@ const TOUR_STEPS = [
   { target: '#sessionList', fallback: '#sessions', title: 'Your sessions', body: 'Saved sessions appear here. Click one to connect, ✎ to edit it. Put them in folders from the session’s Bookmark tab. Import brings in hosts from ~/.ssh/config.' },
   { target: '#layoutTools', title: 'Show, hide and resize', body: 'These icons show or hide the sessions sidebar and the file panel (' + KEYS.sessions + ' and ' + KEYS.files + '). Drag any thin divider to resize a panel, or double-click it to reset.' },
   { target: '#newSnippet', title: 'Snippets', body: 'Save commands you type often and insert them with one click. Multi-line snippets are pasted, not run, until you press Enter.' },
-  { target: '#gear', title: 'Settings', body: 'Terminal font, theme, scrollback, keep-alive and more. A session can override any of them in its own Terminal and Advanced tabs. Shortcut: ' + KEYS.settings },
+  { target: '#gear', title: 'Settings', body: 'Terminal font, theme, colors, scrollback, keep-alive and more. A session can override any of them in its own Terminal and Advanced tabs. Shortcut: ' + KEYS.settings },
   { title: 'Once you are connected', bullets: [
     'Click a folder to open it; double-click a file to edit it.',
+    'The terminal and the file panel stay in the same folder; turn Folder sync off in the bar at the bottom.',
     'Right-click a file for download, rename, permissions and delete.',
     `Drag files from ${IS_MAC ? 'Finder' : 'File Explorer'} onto the file panel to upload.`,
     `Open several files: each gets its own editor tab. ${KEYS.save} saves.`,

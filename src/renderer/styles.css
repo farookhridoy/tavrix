@@ -48,6 +48,7 @@ body.mac #titlebar { padding-left: 84px; }
 .editarea { flex: 1; background: #1e1e1e; color: #ddd; border: 0; padding: 8px; font: 12px Menlo, monospace; resize: none; outline: none; }
 .status { padding: 3px 8px; background: #252525; color: #aaa; min-height: 22px; }
 dialog { background: #2a2a2a; color: #ddd; border: 1px solid #555; border-radius: 8px; padding: 16px; width: 380px; }
+dialog { color-scheme: dark; }
 dialog::backdrop { background: rgba(0,0,0,.5); }
 dialog form { display: flex; flex-direction: column; gap: 8px; }
 dialog h3 { margin: 0 0 4px; }
@@ -113,8 +114,8 @@ dialog label select { display: block; width: 100%; margin-top: 4px; }
 dialog label { display: flex; flex-direction: column; gap: 4px; }
 dialog label:has(> input[type=checkbox]) { flex-direction: row; align-items: center; gap: 6px; }
 dialog code { background: #1e1e1e; padding: 0 4px; border-radius: 3px; }
-#dlg { width: 480px; }
-#settings { width: 480px; }
+#dlg { width: 540px; }
+#settings { width: 540px; }
 #setForm { display: flex; flex-direction: column; gap: 8px; }
 #setForm h4 { margin: 6px 0 0; color: #9cdcfe; font-weight: 600; }
 #setForm .hint { margin: 0; color: #888; font-size: 12px; }
@@ -235,3 +236,22 @@ body.editor-max .pane.active .editor { flex-grow: 1 !important; }
 .sftp-empty p { margin: 0; max-width: 420px; line-height: 1.5; }
 .sftp-empty.bad strong { color: #f48771; }
 .pane.sftp .editor { flex-grow: 1 !important; border-top: 0; }
+
+/* ---------- terminal colours ---------- */
+.colors { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid #3a3a3a; border-radius: 6px; }
+.ctitle { color: #aaa; font-size: 12px; }
+.cgrid { display: grid; gap: 3px 8px; grid-template-columns: repeat(4, 1fr); }
+.cgrid.ansi { grid-template-columns: repeat(4, 1fr); }
+.color { display: flex; align-items: center; min-width: 0; }
+.color label { flex-direction: row; align-items: center; gap: 5px; min-width: 0; font-size: 11px; cursor: pointer; }
+.color label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.color input[type=color] { flex: none; width: 22px; height: 20px; padding: 0; border: 1px solid #555; border-radius: 4px; background: none; cursor: pointer; }
+.color input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+.color input[type=color]::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.color.custom label span { color: #fff; }
+.color .undo { visibility: hidden; border: 0; background: none; padding: 0 3px; color: #9cdcfe; }
+.color.custom .undo { visibility: visible; }
+.cpreview { margin: 4px 0 0; padding: 8px 10px; border-radius: 4px; font: 12px/1.45 Menlo, Consolas, monospace; overflow: hidden; }
+.creset { align-self: flex-start; font-size: 12px; }
+.creset:disabled { opacity: .4; cursor: default; }
+.sb.on { background: #0e4a6e; border-color: #1177bb; color: #fff; }

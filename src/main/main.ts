@@ -503,6 +503,8 @@ function registerIpc(): void {
     });
   });
   ipcMain.on('ssh:write', (_e, id: string, shellId: string, data: string) => sessions.get(id)?.write(shellId, data));
+  ipcMain.handle('ssh:shell-state', (_e, id: string, shellId: string) => get(id).shellState(String(shellId)));
+  ipcMain.handle('ssh:cd', (_e, id: string, shellId: string, path: string) => get(id).changeDir(String(shellId), String(path)));
   ipcMain.on('ssh:resize', (_e, id: string, shellId: string, cols: number, rows: number) => sessions.get(id)?.resize(shellId, cols, rows));
   ipcMain.on('ssh:close-shell', (_e, id: string, shellId: string) => sessions.get(id)?.closeShell(shellId));
   ipcMain.handle('sftp:list', (_e, id: string, path: string) => get(id).list(path));
