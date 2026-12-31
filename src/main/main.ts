@@ -372,6 +372,7 @@ function buildMenu(): void {
         { label: 'Manual', accelerator: 'F1', click: () => sendUi('ui:manual') },
         { type: 'separator' },
         { label: 'Manual on GitHub', click: () => openWebLink(HELP_LINKS.manual) },
+        { label: 'Check for Updates…', click: () => void runUpdateCheck(true) },
         { label: 'Release Notes', click: () => openWebLink(HELP_LINKS.releases) },
         { label: 'Report an Issue…', click: () => openWebLink(HELP_LINKS.issues) },
         ...(isMac ? [] : ([{ type: 'separator' }, { label: 'About Tavrix', click: showAbout }] as MenuItemConstructorOptions[])),

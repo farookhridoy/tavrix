@@ -58,7 +58,7 @@ Get-FileHash "$HOME\Downloads\Tavrix-*.exe" -Algorithm SHA256
 
 ### Updates
 
-Tavrix tells you when a newer version is published, with a blue bar at the top: **Download**, **Release notes**, **Later**, **Skip this version**. It opens the download in your browser; it never installs anything by itself. Use **Tavrix menu → Check for Updates…** to check right away.
+Tavrix tells you when a newer version is published, with a blue bar at the top: **Download**, **Release notes**, **Later**, **Skip this version**. It opens the download in your browser; it never installs anything by itself. Use **Help → Check for Updates…** to check right away.
 
 ## The window at a glance
 
