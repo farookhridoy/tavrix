@@ -39,7 +39,8 @@ export class LineTracker {
         const continued = this.last === '\\'; // the command goes on in the next line
         this.length = 0;
         this.unknown = continued;
-      } else if (ch === '\x03') {
+      } else if (ch === '\x03' || (ch === '\x15' && this.last === '\x05')) {
+        // Ctrl+C, or Ctrl+E Ctrl+U: the whole line is gone
         this.length = 0;
         this.unknown = false;
       } else if (ch === '\x7f' || ch === '\b') {

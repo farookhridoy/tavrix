@@ -590,7 +590,17 @@ async function addPane(tab, { shell = true } = {}) {
       openSearch(pane);
       return false;
     }
+    if ((k === 'backspace' || k === 'delete') && !e.metaKey && !e.ctrlKey && !e.shiftKey && pane.term.hasSelection()) {
+      const keys = deleteSelectionKeys(pane.term);
+      if (keys) {
+        e.preventDefault();
+        pane.term.clearSelection();
+        pane.term.input(keys);
+        return false;
+      }
+    }
     if (IS_MAC || !e.ctrlKey || e.metaKey) return true;
+    if (k === 'a' && e.shiftKey) { e.preventDefault(); pane.term.selectAll(); return false; } // ⌘A on a Mac is xterm's own
     // Like Windows Terminal: Ctrl+C copies only when text is selected (otherwise it is the interrupt key), Ctrl+Shift+C always
     // copies, and Ctrl+V / Ctrl+Shift+V paste through the browser's own paste event (returning false stops a stray ^V).
     if (k === 'c' && (e.shiftKey || pane.term.hasSelection())) {
@@ -626,6 +636,44 @@ async function addPane(tab, { shell = true } = {}) {
     }
   }
   return pane;
+}
+
+/**
+ * The keys that delete the selected part of the command being typed, or null if the selection does not touch it (output that
+ * is already printed cannot be deleted) or a full-screen program such as vim is showing. The screen does not say where the
+ * prompt ends, but no shell deletes its own prompt, so extra backspaces there do nothing.
+ */
+function deleteSelectionKeys(term) {
+  const buf = term.buffer.active;
+  const sel = term.getSelectionPosition();
+  if (!sel || buf.type !== 'normal') return null;
+  const row = buf.baseY + buf.cursorY;
+  // zsh breaks long lines itself, so a row written up to its last column also counts as continuing in the next. That can take in
+  // a full-width line of output above the prompt, which is harmless for the same reason.
+  const continues = (y) => Boolean(buf.getLine(y + 1)?.isWrapped || buf.getLine(y)?.getCell(term.cols - 1)?.getChars());
+  let first = row;
+  while (first > 0 && first > row - term.rows && continues(first - 1)) first--;
+  let last = row;
+  while (last < buf.length - 1 && continues(last)) last++;
+  // One entry per screen cell of the command line; the second half of a wide character is ''.
+  const cells = [];
+  for (let y = first; y <= last; y++) {
+    const line = buf.getLine(y);
+    for (let x = 0; x < term.cols; x++) { const c = line.getCell(x); cells.push(c.getWidth() ? c.getChars() || ' ' : ''); }
+  }
+  const at = (p) => clamp((p.y - first) * term.cols + p.x, 0, cells.length);
+  const cursor = (row - first) * term.cols + buf.cursorX;
+  // The text ends at the last character, or before a wide gap: what follows that is a prompt drawn at the right edge.
+  const after = cells.slice(cursor).map((c) => c || '\u0000').join('');
+  const end = cursor + after.replace(/ {3,}[^]*$/, '').trimEnd().length;
+  const from = at(sel.start);
+  const to = Math.min(at(sel.end), end);
+  if (to <= from) return null;
+  if (from === 0 && to === end) return '\x05\x15'; // everything: Ctrl+E, Ctrl+U
+  const chars = (a, b) => cells.slice(a, b).filter((c) => c !== '').length;
+  const arrow = (dir) => (term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[') + dir;
+  const move = to < cursor ? arrow('D').repeat(chars(to, cursor)) : arrow('C').repeat(chars(cursor, to));
+  return move + '\x7f'.repeat(chars(from, to));
 }
 
 /** A find box over one pane. Enter goes up through older output, Shift+Enter back down, Esc closes. */

@@ -24,6 +24,8 @@ test('the command line counts as empty only when that is certain', () => {
   assert.equal(lineAfter('rm -rf '), false);
   assert.equal(lineAfter('l', 's', '\x7f', '\x7f'), true, 'typed and erased');
   assert.equal(lineAfter('rm -rf ', '\x03'), true, 'Ctrl+C');
+  assert.equal(lineAfter('rm -rf ', '\x05\x15'), true, 'go to the end, erase to the start');
+  assert.equal(lineAfter('rm -rf ', '\x15'), false, 'the cursor may have been in the middle');
   assert.equal(lineAfter('rm -rf \\', '\r'), false, 'a backslash continues the command on the next line');
   assert.equal(lineAfter('rm \\', '\r', 'x\r'), true);
   assert.equal(lineAfter('\x1b[A'), false, 'history');

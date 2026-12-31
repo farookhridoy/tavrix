@@ -46,7 +46,11 @@
 - [x] "Make executable" for files that start with `#!` but are not executable
 - [x] Refuses to open binary, non-UTF-8 or >5 MB files as text (saving would corrupt them)
 
-## v1.10.0 (current): colors and folder sync
+## v1.11.0 (current): delete selected text
+- [x] Backspace deletes the selected part of the command being typed
+- [x] Check for Updates in the Help menu
+
+## v1.10.0: colors and folder sync
 - [x] Custom terminal colors, globally and per session, with a preview; Midnight Green theme
 - [x] File panel and terminal stay in the same folder, with a switch under the terminal
 

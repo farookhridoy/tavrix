@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+- **Delete selected text in the terminal.** Select part of the command you are typing, or everything with **⌘A** (**Ctrl+Shift+A** on Windows), and press **Backspace** or **Delete**: it goes in one step. Output that is already printed stays.
+- **Check for Updates…** is now in the **Help** menu too.
+
 ## 1.10.0
 - **Your own terminal colors.** Settings (and each session's Terminal tab) now has color pickers for text, background, cursor, selection and the 16 colors used by programs such as `ls` and `git`, with a live preview. ↺ puts one color back; choosing a theme starts from that theme's colors. The **Colors** button under the terminal opens them.
 - New theme: **Midnight Green** (green text on dark navy).
