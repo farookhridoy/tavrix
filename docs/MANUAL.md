@@ -58,7 +58,7 @@ Get-FileHash "$HOME\Downloads\Tavrix-*.exe" -Algorithm SHA256
 
 ### Updates
 
-Tavrix tells you when a newer version is published, with a blue bar at the top: **Update now**, **Release notes**, **Later**, **Skip this version**. **Update now** downloads it, then you choose **Replace and restart** or, on a Mac, **Keep both**, which installs the new version beside this one with its number in the name. On Windows the installer opens and replaces the old version. Your sessions and settings are kept. Nothing is downloaded or installed until you click. If Tavrix cannot replace itself (for example without permission to change Applications), **Download in browser** is offered instead. Use **Help → Check for Updates…** to check right away.
+Tavrix tells you when a newer version is published, with a blue bar at the top. On a Mac, **Update now** downloads it, then you choose **Replace and restart** or **Keep both**, which installs the new version beside this one with its number in the name. On Windows, **Download in browser** gets the installer; open it to replace the old version. **Release notes**, **Later** and **Skip this version** are there on both. Your sessions and settings are kept. Nothing is downloaded or installed until you click. If Tavrix on a Mac cannot replace itself (for example without permission to change Applications), **Download in browser** is offered there too. Use **Help → Check for Updates…** to check right away.
 
 ## The window at a glance
 

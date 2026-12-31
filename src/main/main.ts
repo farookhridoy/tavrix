@@ -231,7 +231,7 @@ const feedUrl = (): string => (!app.isPackaged && process.env.TAVRIX_UPDATE_URL)
 
 function announceUpdate(): void {
   if (!pendingUpdate) return;
-  for (const w of BrowserWindow.getAllWindows()) notify(w.webContents, 'update:available', { ...pendingUpdate, canInstall: canInstall(pendingUpdate), keepBoth: isMac });
+  for (const w of BrowserWindow.getAllWindows()) notify(w.webContents, 'update:available', { ...pendingUpdate, canInstall: canInstall(pendingUpdate) });
 }
 
 async function runUpdateCheck(manual: boolean): Promise<void> {
@@ -259,7 +259,7 @@ async function runUpdateCheck(manual: boolean): Promise<void> {
 }
 
 /** An update that has been downloaded and checked, ready to install. `staged` is the unpacked Mac app. */
-let ready: { version: string; file: string; staged?: string } | null = null;
+let ready: { version: string; file: string; staged: string } | null = null;
 let downloading: AbortController | null = null;
 
 /** The app to update. An unpackaged run is Electron's own copy, so it only installs where a test says. */
@@ -269,7 +269,11 @@ function updateTarget(): string | null {
   return bundle && installTarget(bundle);
 }
 
-const canInstall = (info: UpdateInfo): boolean => Boolean(info.downloadUrl && info.sha256 && (isMac ? updateTarget() : process.platform === 'win32'));
+/**
+ * Mac only. On Windows the browser downloads the installer: security software (Sophos "Lockdown", for one) blocks an app that
+ * saves a program and starts it.
+ */
+const canInstall = (info: UpdateInfo): boolean => Boolean(isMac && info.downloadUrl && info.sha256 && updateTarget());
 
 async function discardReady(): Promise<void> {
   const old = ready;
@@ -286,34 +290,27 @@ async function downloadUpdate(onProgress: (done: number, total: number) => void)
   downloading = new AbortController();
   try {
     await discardReady();
-    const file = join(app.getPath('temp'), 'tavrix-update', `Tavrix-${info.latest}.${isMac ? 'dmg' : 'exe'}`);
+    const file = join(app.getPath('temp'), 'tavrix-update', `Tavrix-${info.latest}.dmg`);
     await downloadVerified(info.downloadUrl, info.sha256!, file, fetch as unknown as StreamFetch, onProgress, downloading.signal);
-    ready = { version: info.latest, file, staged: isMac ? await stageMac(file, info.latest, updateTarget()!) : undefined };
+    ready = { version: info.latest, file, staged: await stageMac(file, info.latest, updateTarget()!) };
   } finally {
     downloading = null;
   }
 }
 
-/** 'replace' puts the new version where this one is and restarts; 'both' (Mac) installs it beside this one, named by version. */
+/** 'replace' puts the new version where this one is and restarts; 'both' installs it beside this one, named by version. */
 async function installUpdate(mode: 'replace' | 'both'): Promise<string> {
   const update = ready;
   if (!update) throw new Error('Download the update first');
-  if (!isMac) {
-    // The normal installer takes over; it closes and replaces the installed copy.
-    const problem = await shell.openPath(update.file);
-    if (problem) throw new Error(problem);
-    setTimeout(() => app.quit(), 500);
-    return 'restarting';
-  }
   const target = updateTarget()!;
   if (mode === 'both') {
-    const path = await keepBoth(update.staged!, target, update.version);
+    const path = await keepBoth(update.staged, target, update.version);
     ready = null;
     await fsp.rm(update.file, { force: true });
     shell.showItemInFolder(path);
     return basename(path);
   }
-  const previous = await replaceApp(update.staged!, target);
+  const previous = await replaceApp(update.staged, target);
   ready = null;
   await fsp.rm(update.file, { force: true });
   reopenAfterExit(target, previous);
@@ -818,7 +815,7 @@ app.whenReady().then(() => {
 
 let cleaned = false;
 app.on('will-quit', (e) => {
-  if (cleaned || !ready || !isMac) return; // downloaded but not installed: do not leave the unpacked copy behind
+  if (cleaned || !ready) return; // downloaded but not installed: do not leave the unpacked copy behind
   e.preventDefault();
   cleaned = true;
   void discardReady().finally(() => app.quit());

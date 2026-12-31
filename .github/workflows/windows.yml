@@ -82,6 +82,14 @@ jobs:
           if (Test-Path $installed) { throw 'The uninstaller did not remove Tavrix.exe' }
           if (Test-Path $lnk) { throw 'The uninstaller left the Start menu shortcut behind' }
           Write-Host 'Installed, started and uninstalled cleanly'
+      - name: Update the published version with the new installer and check that it starts no other programs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.12.0 --pattern '*x64.exe' --dir old
+          $new = (Get-ChildItem release -Filter 'Tavrix-*.exe' | Select-Object -First 1).FullName
+          ./scripts/installer-test.ps1 -New $new -Old (Get-ChildItem old -Filter '*.exe').FullName -Version (Get-Content package.json -Raw | ConvertFrom-Json).version
       - name: Checksums
         shell: pwsh
         run: |

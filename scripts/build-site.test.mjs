@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, existsSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseRelease, extractHighlights, escapeHtml, fillTemplate, tokensFor, buildSite, offlineFacts, parseChangelog, historyHtml, releaseDates, shorten, REPO } from './build-site.mjs';
+import { parseRelease, extractHighlights, escapeHtml, fillTemplate, tokensFor, buildSite, offlineFacts, parseChangelog, historyHtml, releaseDates, shorten, withNewerWindows, REPO } from './build-site.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHA_A = 'a'.repeat(64);
@@ -274,5 +274,24 @@ test('the real changelog builds into the page', () => {
     assert.ok(!/\{\{|<!--\/?history-->/.test(html));
     const section = html.slice(html.indexOf('id="releases"'), html.indexOf('id="download"'));
     assert.ok(!/\*\*|`/.test(section), 'no leftover markdown');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a Windows-only release updates the Windows download and the history, and leaves the Mac downloads alone', () => {
+  const v = (n, over = {}) => ({ tag_name: `v${n}`, draft: false, prerelease: false, html_url: `https://github.com/${REPO}/releases/tag/v${n}`, published_at: '2026-10-16T08:00:00Z', body: '',
+    assets: [{ name: `Tavrix-${n}-x64.exe`, size: 95_000_000, digest: `sha256:${SHA_W}`, browser_download_url: `https://github.com/${REPO}/releases/download/v${n}/Tavrix-${n}-x64.exe` }], ...over });
+  const base = parseRelease(withWindows());
+  const f = withNewerWindows(base, [v('1.6.0'), v('1.7.1'), v('1.7.2', { draft: true }), v('1.7.3', { assets: [] })]);
+  assert.equal(f.assets.win.name, 'Tavrix-1.7.1-x64.exe');
+  assert.equal(f.assets.arm64.name, 'Tavrix-1.7.0-arm64.dmg');
+  assert.equal(f.version, '1.7.0');
+  assert.equal(tokensFor(f, 'https://x.example').win_version_note, ' · Windows 1.7.1');
+  assert.equal(tokensFor(base, 'https://x.example').win_version_note, '');
+  assert.equal(withNewerWindows(base, [v('1.6.0')]), base);
+  assert.throws(() => withNewerWindows(base, [v('1.7.1', { assets: [{ ...v('1.7.1').assets[0], browser_download_url: 'https://evil.example/x.exe' }] })]), /download address/);
+  const dir = mkdtempSync(join(tmpdir(), 'tavrix-site-winonly-'));
+  try {
+    buildSite({ sourceDir: join(root, 'site'), outDir: dir, facts: f, changelog: '## 1.7.1 (Windows)\n- **Fixed.** It.\n\n## 1.7.0\n- **Tour.** It.\n' });
+    assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /<strong>1\.7\.1<\/strong>/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

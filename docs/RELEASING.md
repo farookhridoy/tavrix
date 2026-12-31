@@ -22,6 +22,10 @@ gh run watch                                  # wait for it to finish
 ```
 The `attach` job refuses anything but a plain `vX.Y.Z` tag and needs the release to exist. When it has attached the installer the workflow also starts the **Website** workflow, so the page gets its Windows download a couple of minutes later (Hostinger deploys the `site` branch by itself). The installer is not signed, so Windows SmartScreen shows "Windows protected your PC" on first launch (More info, then Run anyway); a code-signing certificate would remove that.
 
+`build/installer.nsh` keeps the installer from starting PowerShell, cmd or the previous uninstaller, which security software (Sophos "Lockdown") blocks. `scripts/installer-test.ps1` checks that in CI by recording every program the installer starts while it updates a published version.
+
+**A Windows-only release:** publish it with `gh release create vX.Y.Z --latest=false`, then run the Windows workflow. The website takes its Windows installer from there and keeps the Mac downloads of the latest release. Macs are not offered it, and Windows copies are not told either, because the app asks GitHub for the latest release.
+
 Test locally on Windows with `npm ci && npm run dist:win`. On a Mac, `npm run build && npx electron-builder --win --dir -c.win.signAndEditExecutable=false` checks that the packaging configuration is valid (it cannot run the result).
 
 ## Signed and notarized (Apple Developer account)

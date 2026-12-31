@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.1 (Windows)
+- **Fix: Sophos could block the Windows installer** ("Lockdown malicious behavior prevented"). The installer no longer starts hidden PowerShell or command windows, and an update no longer runs the previous uninstaller from a temporary folder. If Tavrix is open, it is asked to close normally first, so you can still save your files.
+- **Updates on Windows download in your browser again.** Security software blocks apps that save and start other programs, so Tavrix no longer does that on Windows. On a Mac, updates inside the app stay as they are.
+- The Windows installer no longer describes itself as an app "for macOS".
+
 ## 1.12.0
 - **Updates inside the app.** **Update now** downloads the new version with a progress bar; nothing opens in the browser. Then choose **Replace and restart**, or **Keep both** (Mac) to install it beside this one with its number in the name. On Windows the normal installer opens and replaces the old version. The download must match the checksum GitHub lists for the release, or it is deleted. You are asked first if open connections or unsaved files would be closed.
 - **Simpler colors.** Text, background, cursor and selected text are now dropdowns of ready-made colors, with **Theme color** to go back and **Custom…** for any other. The 16 colors used by programs are under **More colors**.
