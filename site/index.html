@@ -48,6 +48,7 @@
     <nav aria-label="Main">
       <a href="#features">Features</a>
       <a href="#screenshots">Screenshots</a>
+      <!--history--><a href="#releases">What's new</a><!--/history-->
       <a href="#download">Download</a>
       <a href="#about">About</a>
       <a class="gh" href="https://github.com/farookhridoy/tavrix" rel="noopener">GitHub</a>
@@ -84,7 +85,17 @@
         <article class="card">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>
           <h3>Terminal</h3>
-          <p>Several shells on one connection, side by side or stacked. Drag the dividers to resize. Themes, your own colors, fonts and scrollback.</p>
+          <p>Several shells on one connection, side by side or stacked. Drag the dividers to resize. Search the scrollback, and delete a selected part of your command in one step.</p>
+        </article>
+        <article class="card">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h14l-4-4M20 15H6l4 4"/></svg>
+          <h3>Folder sync <span class="new">New</span></h3>
+          <p>Click a folder and the terminal goes there. Type <code>cd</code> and the file panel follows. It never types into a running program, and one button turns it off.</p>
+        </article>
+        <article class="card">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="15.5" cy="10" r="1"/><path d="M12 21c-2 0-2-2.5 0-3.5s1-3.5 4-3.5h4.5"/></svg>
+          <h3>Your own colors <span class="new">New</span></h3>
+          <p>Six themes, or choose text, background, cursor and selection colors from a list with a live preview. Give each server its own look.</p>
         </article>
         <article class="card">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
@@ -118,8 +129,8 @@
         </article>
         <article class="card">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg>
-          <h3>Light</h3>
-          <p>About 90 MB to download, trimmed down from a much bigger default. Comes with a quick tour and a built-in manual.</p>
+          <h3>Updates inside the app <span class="new">New</span></h3>
+          <p>Tavrix tells you about a new version and downloads it when you say so. On a Mac, replace the old one or keep both; on Windows the installer takes over.</p>
         </article>
       </div>
     </div>
@@ -149,8 +160,8 @@
           <figcaption><strong>Tunnels.</strong> Local, remote and SOCKS5 port forwarding.</figcaption>
         </figure>
         <figure class="shot">
-          <img src="/img/settings.png" alt="The Settings window: font, size, theme, scrollback, cursor and connection defaults" width="1080" height="1616" loading="lazy">
-          <figcaption><strong>Settings.</strong> Six themes, your own colors and fonts, and per-session overrides.</figcaption>
+          <img src="/img/colors.png" alt="The Settings window with the cursor color list open, showing named colors with a swatch for each" width="1080" height="1130" loading="lazy">
+          <figcaption><strong>Colors from a list.</strong> Pick a named color or any custom one, for every terminal or for one session.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/img/tour.png" alt="The quick tour highlighting the Add a server button" width="1014" height="460" loading="lazy">
@@ -159,6 +170,16 @@
       </div>
     </div>
   </section>
+
+  <!--history-->
+  <section id="releases" class="section">
+    <div class="wrap narrow">
+      <h2>What's new in each release</h2>
+      <p class="sub">Newest first. Open a version to see what it brought.</p>
+        {{history}}
+    </div>
+  </section>
+  <!--/history-->
 
   <section id="download" class="section">
     <div class="wrap">
@@ -198,6 +219,7 @@
       <div class="whatsnew">
         <h3>What's new in {{version}}</h3>
         {{whatsnew}}
+        <!--history--><p class="rel-link"><a href="#releases">See every release</a></p><!--/history-->
       </div>
       <!--/whatsnew-->
 
@@ -257,6 +279,7 @@
       <h2>Questions</h2>
       <details class="faq"><summary>Is it really free?</summary><div><p>Yes. Tavrix is open source under the MIT license. There are no accounts and no paid tier.</p></div></details>
       <details class="faq"><summary>Does it send my data anywhere?</summary><div><p>No telemetry, no analytics. Its only automatic network request is an anonymous check for a newer version on GitHub, which you can turn off. Passwords are encrypted with the macOS Keychain, and everything else goes only to the servers you connect to.</p></div></details>
+      <details class="faq"><summary>How do I update?</summary><div><p>From version 1.12.0, click <strong>Update now</strong> when Tavrix tells you about a new version, or use <strong>Help → Check for Updates…</strong>. With an older version, download the new one here and replace the app. Your sessions and settings are kept.</p></div></details>
       <details class="faq"><summary>Is there a Linux version?</summary><div><p>Not at the moment. Tavrix is built for {{platforms}}.</p></div></details>
       <details class="faq"><summary>Where do I learn how to use it?</summary><div><p>A quick tour starts on first launch, and the <strong>Manual</strong> button inside the app opens the full documentation. The same pages are online in the <a href="/manual">manual on GitHub</a>.</p></div></details>
       <details class="faq"><summary>My server blocks my IP after a few minutes. Is that Tavrix?</summary><div><p>That is usually a security rule on the server (such as fail2ban) or its provider. Tavrix uses a single connection per session, so it makes fewer connections than most tools. The <a href="/manual">manual's troubleshooting section</a> shows how to find the cause.</p></div></details>

@@ -19,6 +19,76 @@ const SKIP_FROM_SOURCE = new Set(['index.html', 'vercel.json']);
 export const escapeHtml = (value) =>
   String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+const versionOrder = (a, b) => { const [x, y] = [a, b].map((v) => v.split('.').map(Number)); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]; };
+
+/** Changelog text as HTML: escaped first, then only bold and code come back. Links keep their text; other marks go. */
+const inlineHtml = (text) =>
+  escapeHtml(text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'))
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1$2')
+    .replace(/\*\*|`/g, '');
+
+/** A changelog bullet cut down for the website: its first sentences, up to about `max` characters (a bare bold title always keeps the sentence after it). */
+export function shorten(text, max = 300) {
+  const sentences = text.split(/(?<=[.!?](?:\*\*)?)\s+(?=[\p{Lu}⌘↺"“*`(])/u);
+  let out = sentences[0];
+  for (const s of sentences.slice(1)) {
+    if (!/^\*\*[^*]+\*\*$/.test(out) && out.length + s.length + 1 > max) break;
+    out += ' ' + s;
+  }
+  return out;
+}
+
+/** Work on the project itself, which a visitor does not care about. */
+const INTERNAL = /^(\*\*)?(For maintainers|Building Tavrix from source|Website|Storage wording|Not covered by automated tests|Releases 1\.2\.1|Builds that use|New README|\d+ automated tests|Release docs|Signing\/notarization|ssh2's optional|Integration test|Tests for )/i;
+
+/** Every version in CHANGELOG.md up to `latest`, newest first. Later ones are not released yet, so they are left out. */
+export function parseChangelog(markdown, latest) {
+  const versions = [];
+  for (const line of String(markdown || '').split(/\r?\n/)) {
+    const h = /^## (.*)$/.exec(line);
+    if (h) {
+      const v = /^(\d+\.\d+\.\d+)\b/.exec(h[1]);
+      versions.push({ version: v ? v[1] : '', items: [] }); // "Unreleased" has no number and is dropped below
+      continue;
+    }
+    const b = /^[-*]\s+(.+)$/.exec(line);
+    if (b && versions.length && !INTERNAL.test(b[1])) versions.at(-1).items.push(shorten(b[1].trim()));
+  }
+  return versions
+    .filter((v) => v.version && v.items.length && (latest === 'latest' || versionOrder(v.version, latest) <= 0))
+    .sort((a, b) => versionOrder(b.version, a.version));
+}
+
+/** The names of a version's main changes, for the line that shows while it is folded. */
+function summaryOf(items) {
+  const heads = items.map((i) => /^\*\*([^*]+(?:[.:]\*\*|\*\*(?=\s*[:(.]|$)))/.exec(i)?.[1].replace(/\*\*$/, '').replace(/[.:]$/, '')).filter(Boolean);
+  const plain = (heads.length ? heads : [items[0].split(/(?<!^Fix)[:.;,]\s| \(/)[0]]).slice(0, 3).join(' · ').replace(/[*`]/g, '');
+  return plain.length > 130 ? plain.slice(0, 127).trimEnd() + '…' : plain;
+}
+
+export function historyHtml(versions, dates = {}) {
+  return versions
+    .map(({ version, items }, i) => {
+      const date = dates[version];
+      const when = date ? `<time datetime="${escapeHtml(date.slice(0, 10))}">${escapeHtml(longDate(date))}</time>` : '';
+      const link = date ? `<p class="rel-link"><a href="https://github.com/${REPO}/releases/tag/v${version}" rel="noopener">Full notes and downloads for ${version}</a></p>` : '';
+      return `<details class="faq rel"${i === 0 ? ' open' : ''}><summary><span class="rel-head"><strong>${version}</strong>${when}<span class="rel-sum">${escapeHtml(summaryOf(items))}</span></span></summary><div><ul>${items.map((t) => `<li>${inlineHtml(t)}</li>`).join('')}</ul>${link}</div></details>`;
+    })
+    .join('\n        ');
+}
+
+/** Publish dates by version, from GitHub's list of releases. */
+export function releaseDates(list) {
+  const dates = {};
+  for (const r of Array.isArray(list) ? list : []) {
+    const m = /^v(\d+\.\d+\.\d+)$/.exec(String(r?.tag_name || ''));
+    if (m && !r.draft && !r.prerelease && !Number.isNaN(Date.parse(r.published_at))) dates[m[1]] = new Date(r.published_at).toISOString();
+  }
+  return dates;
+}
+
 /** The first bullets of the release notes, as plain text. Stops before the install table, checksums and warnings. */
 export function extractHighlights(body, limit = 6) {
   const out = [];
@@ -89,13 +159,14 @@ const longDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { yea
 const megabytes = (bytes) => (bytes ? `${Math.round(bytes / 1048576)} MB` : '');
 
 /** The value of every {{token}} the template may use. All are escaped for HTML. */
-export function tokensFor(facts, siteUrl) {
+export function tokensFor(facts, siteUrl, history = '') {
   const t = {
     site_url: siteUrl,
     version: facts.version,
     released: longDate(facts.publishedAt),
     released_iso: facts.publishedAt ? facts.publishedAt.slice(0, 10) : '',
     notes_url: facts.releaseUrl,
+    history,
     whatsnew: facts.highlights.length ? `<ul>${facts.highlights.map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>` : '',
   };
   for (const arch of ARCHS) {
@@ -113,27 +184,30 @@ export function tokensFor(facts, siteUrl) {
   t.win_name = win ? win.name : '';
   t.win_size = win ? megabytes(win.bytes) : '';
   t.win_sha_line = win && win.sha256 ? `SHA-256 ${win.sha256}` : '';
-  const raw = new Set(['whatsnew']); // already built from escaped parts
+  const raw = new Set(['whatsnew', 'history']); // already built from escaped parts
   return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, raw.has(k) ? v : escapeHtml(v)]));
 }
 
 /** Fill the template. An unknown token is a bug in the template, so it fails instead of leaking "{{…}}" onto the site. */
-export function fillTemplate(template, tokens, { hasNews, hasWindows = true }) {
+export function fillTemplate(template, tokens, { hasNews, hasWindows = true, hasHistory = true }) {
   let html = template;
   if (!hasNews) html = html.replace(/<!--whatsnew-->[\s\S]*?<!--\/whatsnew-->/g, '');
   // Everything about the Windows download sits between <!--windows--> markers and disappears when the release has none.
   if (!hasWindows) html = html.replace(/<!--windows-->[\s\S]*?<!--\/windows-->/g, '');
-  html = html.replace(/<!--\/?(whatsnew|windows)-->/g, '');
+  if (!hasHistory) html = html.replace(/<!--history-->[\s\S]*?<!--\/history-->/g, '');
+  html = html.replace(/<!--\/?(whatsnew|windows|history)-->/g, '');
   return html.replace(/\{\{(\w+)\}\}/g, (_m, name) => {
     if (!Object.hasOwn(tokens, name)) throw new Error(`Template uses an unknown token: {{${name}}}`);
     return tokens[name];
   });
 }
 
-export function buildSite({ sourceDir, outDir, facts, siteUrl = DEFAULT_SITE_URL }) {
+export function buildSite({ sourceDir, outDir, facts, siteUrl = DEFAULT_SITE_URL, changelog = '', dates = {} }) {
   const template = readFileSync(join(sourceDir, 'index.html'), 'utf8');
-  const tokens = tokensFor(facts, siteUrl);
-  const html = fillTemplate(template, tokens, { hasNews: facts.highlights.length > 0, hasWindows: Boolean(facts.assets.win) });
+  const known = facts.publishedAt ? { ...dates, [facts.version]: facts.publishedAt } : dates;
+  const history = historyHtml(parseChangelog(changelog, facts.version), known);
+  const tokens = tokensFor(facts, siteUrl, history);
+  const html = fillTemplate(template, tokens, { hasNews: facts.highlights.length > 0, hasWindows: Boolean(facts.assets.win), hasHistory: Boolean(history) });
 
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
@@ -182,10 +256,15 @@ async function main() {
   const siteUrl = (opt('--site-url') || DEFAULT_SITE_URL).replace(/\/+$/, '');
   if (!/^https:\/\/[a-z0-9.-]+$/i.test(siteUrl)) throw new Error('--site-url must be an https address without a path');
   let facts;
+  let dates = {};
   if (args.includes('--offline')) facts = offlineFacts();
   else if (opt('--release-file')) facts = parseRelease(JSON.parse(readFileSync(opt('--release-file'), 'utf8')));
-  else facts = await latestFacts({ wait: args.includes('--wait') });
-  buildSite({ sourceDir: join(root, 'site'), outDir, facts, siteUrl });
+  else {
+    facts = await latestFacts({ wait: args.includes('--wait') });
+    dates = releaseDates(JSON.parse(execFileSync('gh', ['api', `repos/${REPO}/releases?per_page=100`], { encoding: 'utf8', maxBuffer: 32 * 1048576 })));
+  }
+  const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
+  buildSite({ sourceDir: join(root, 'site'), outDir, facts, siteUrl, changelog, dates });
   console.log(`Built website for ${facts.tag} into ${outDir}`);
 }
 
