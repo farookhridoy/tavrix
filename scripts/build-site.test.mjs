@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, existsSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseRelease, extractHighlights, escapeHtml, fillTemplate, tokensFor, buildSite, offlineFacts, REPO } from './build-site.mjs';
+import { parseRelease, extractHighlights, escapeHtml, fillTemplate, tokensFor, buildSite, offlineFacts, parseChangelog, historyHtml, releaseDates, shorten, REPO } from './build-site.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHA_A = 'a'.repeat(64);
@@ -224,5 +224,55 @@ test('the Windows parts of the page appear only when there is a Windows installe
     assert.match(no.html, /for Mac<\/title>/);
     assert.match(no.html, /"operatingSystem": "macOS"/);
     assert.equal(no.latest.downloads.windows, undefined);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+// ---------- release history ----------
+const LOG = `# Changelog
+
+## Unreleased
+- **Secret.** Not out yet.
+
+## 1.8.0
+- **Too new.** Written before its release.
+
+## 1.7.0
+- **Tour.** Eight steps with <b>markup</b> & a [link](https://evil.example/x). ${'Very long detail. '.repeat(20)}
+- Uses \`cd\` and *emphasis*.
+- **For maintainers**: a new workflow.
+
+## 1.6.0: logins
+- **Fix: crash** on close.
+`;
+
+test('the release history: released versions only, newest first, shortened and escaped', () => {
+  const v = parseChangelog(LOG, '1.7.0');
+  assert.deepEqual(v.map((x) => x.version), ['1.7.0', '1.6.0'], 'nothing unreleased');
+  assert.equal(v[0].items.length, 2, 'maintainer notes are left out');
+  assert.ok(v[0].items[0].length <= 300);
+  const html = historyHtml(v, { '1.7.0': '2026-10-15T08:30:00.000Z' });
+  assert.match(html, /<strong>Tour\.<\/strong> Eight steps with &lt;b&gt;markup&lt;\/b&gt; &amp; a link\./);
+  assert.match(html, /Uses <code>cd<\/code> and emphasis\./);
+  assert.ok(!/evil|\*|`/.test(html));
+  assert.equal(html.match(/<details/g).length, 2);
+  assert.equal(html.match(/ open>/g).length, 1, 'only the newest is open');
+  assert.match(html, /releases\/tag\/v1\.7\.0/);
+  assert.ok(!/releases\/tag\/v1\.6\.0/.test(html), 'no link to a version GitHub has no release for');
+  assert.equal(shorten('**Lead.** One. Two.', 14), '**Lead.** One.');
+  assert.equal(shorten('**Lead.** A long first sentence. Two.', 5), '**Lead.** A long first sentence.', 'a title never stands alone');
+  assert.deepEqual(releaseDates([{ tag_name: 'v1.0.0', published_at: '2026-01-02T03:04:05Z' }, { tag_name: 'v2.0.0', draft: true, published_at: '2026-01-02T03:04:05Z' }, { tag_name: 'x' }, null]), { '1.0.0': '2026-01-02T03:04:05.000Z' });
+});
+
+test('the real changelog builds into the page', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tavrix-site-log-'));
+  try {
+    buildSite({ sourceDir: join(root, 'site'), outDir: dir, facts: parseRelease(release()), changelog: readFileSync(join(root, 'CHANGELOG.md'), 'utf8') });
+    const html = readFileSync(join(dir, 'index.html'), 'utf8');
+    assert.match(html, /id="releases"/);
+    assert.match(html, /<strong>1\.7\.0<\/strong>/);
+    assert.ok(!/<strong>1\.8\.0<\/strong>/.test(html));
+    assert.ok(!/\{\{|<!--\/?history-->/.test(html));
+    const section = html.slice(html.indexOf('id="releases"'), html.indexOf('id="download"'));
+    assert.ok(!/\*\*|`/.test(section), 'no leftover markdown');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

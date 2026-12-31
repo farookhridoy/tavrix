@@ -147,3 +147,15 @@ h3 { margin: 0 0 6px; font-size: 18px; }
 .os-tabs button[aria-pressed="true"] { background: var(--warn); color: #1a1708; }
 .os-steps:not([hidden]) ~ .os-steps:not([hidden]) { margin-top: 28px; padding-top: 22px; border-top: 1px dashed #4a4020; } /* only when both are showing (no script) */
 .os-steps[hidden], .first-open[hidden], .hint[hidden] { display: none; }
+
+
+/* release history */
+.new { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #0f2a1d; background: #4ade80; border-radius: 999px; padding: 2px 8px; vertical-align: 2px; }
+.rel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.rel-head strong { font-size: 18px; }
+.rel-head time { color: var(--muted); font-size: 14px; font-weight: 400; }
+.rel-sum { flex-basis: 100%; color: var(--muted); font-size: 14px; font-weight: 400; }
+.rel[open] .rel-sum { display: none; }
+.rel ul { margin: 0; padding-left: 20px; }
+.rel li { margin: 7px 0; }
+.rel-link { margin: 12px 0 0; font-size: 14px; }

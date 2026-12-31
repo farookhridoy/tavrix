@@ -1,6 +1,6 @@
 # The website
 
-**https://tavrix.farookhridoy.com**, hosted on Hostinger. It is a small static site (no framework, no trackers, no requests to other sites). It always shows the latest release: version, download links, file sizes, SHA-256 checksums and a "What's new" list taken from the release notes.
+**https://tavrix.farookhridoy.com**, hosted on Hostinger. It is a small static site (no framework, no trackers, no requests to other sites). It always shows the latest release: version, download links, file sizes, SHA-256 checksums a "What's new" list taken from the release notes, and the history of every release taken from `CHANGELOG.md` (versions newer than the latest release are left out; long entries are shortened).
 
 ## How it stays up to date
 
@@ -12,7 +12,7 @@ latest GitHub release         ┘      scripts/build-site.mjs        (generated)
 
 - **`site/` on `main`** is the source: `index.html` (a template with `{{tokens}}`), `styles.css`, `app.js`, images and `.htaccess`.
 - **`scripts/build-site.mjs`** fills the template from the latest release. It checks everything it reads (tag format, that links point at this repository's release downloads, sizes, checksums), escapes all text, and **fails instead of publishing** if anything looks wrong, so the previous site stays up. The output is deterministic, so running it twice never creates a pointless commit.
-- **`.github/workflows/site.yml`** runs the build and commits the result to the **`site` branch** when a release is published or edited, when `site/` changes on `main`, or when started by hand (Actions → Website → Run workflow).
+- **`.github/workflows/site.yml`** runs the build and commits the result to the **`site` branch** when a release is published or edited, when `site/` or `CHANGELOG.md` changes on `main`, or when started by hand (Actions → Website → Run workflow).
 - **The `site` branch** contains only the finished files. Never edit it by hand.
 - **Hostinger** pulls the `site` branch whenever it changes.
 
