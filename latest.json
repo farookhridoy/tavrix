@@ -17,10 +17,10 @@
       "sha256": "bf51be4a7b158c517012f852cee557063ca95fcb8046ed5ad04fb9b36a67fa08"
     },
     "windows": {
-      "name": "Tavrix-1.12.0-x64.exe",
-      "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.12.0/Tavrix-1.12.0-x64.exe",
-      "bytes": 106537797,
-      "sha256": "851759c199a4779fce4e390436a88c2f63ac36afd117e47ee08159e18c786016"
+      "name": "Tavrix-1.12.1-x64.exe",
+      "url": "https://github.com/farookhridoy/tavrix/releases/download/v1.12.1/Tavrix-1.12.1-x64.exe",
+      "bytes": 106533108,
+      "sha256": "dbde76fe59539a4ae311c586fbc3ee4a7f7d084d85b043696683bbe600327c7f"
     }
   }
 }
