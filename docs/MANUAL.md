@@ -72,7 +72,7 @@ Tavrix tells you when a newer version is published, with a blue bar at the top: 
 | **File panel** | The server's files for the connected tab |
 | **Terminals** | One or more shells on the server |
 | **Editor** | Opens below the terminals when you open a file, with a tab per file |
-| **Status bar** | Messages, transfer progress, and the Split, Close pane and Tunnels buttons |
+| **Status bar** | Messages, transfer progress, and the Folder sync, Colors, Find, Split, Close pane and Tunnels buttons |
 
 Every thin divider between panels can be dragged to resize it. Double-click a divider to reset it.
 
@@ -142,6 +142,21 @@ Some servers ask for a **one-time code** after the password, or accept passwords
 
 The terminal behaves like your system's own: on a Mac <kbd>⌘C</kbd> copies and <kbd>⌘V</kbd> pastes; on Windows <kbd>Ctrl+C</kbd> copies when text is selected (otherwise it interrupts the running program), <kbd>Ctrl+Shift+C</kbd> always copies, and <kbd>Ctrl+V</kbd> or <kbd>Ctrl+Shift+V</kbd> pastes. To search the scrollback, press <kbd>⌘F</kbd> (<kbd>Ctrl+Shift+S</kbd> on Windows) or click **Find**; <kbd>Enter</kbd> goes to older matches, <kbd>Shift+Enter</kbd> to newer ones, <kbd>Esc</kbd> closes. Turn on **Copy on select** in Settings to copy as soon as you select text. Typing `exit` in the last terminal ends the connection.
 
+### Folder sync
+
+With **⇄ Folder sync: on** (the button under the terminal), the terminal and the file panel stay in the same folder:
+
+- Open a folder in the file panel and Tavrix types the matching `cd` in the terminal.
+- `cd` in the terminal, and the file panel follows. With several terminals it follows the one you last clicked.
+
+Tavrix types only at an empty prompt. If a program is running, or you have a half-typed command, the terminal is left alone and the status bar says so. Click the button to turn sync off; new tabs start with your last choice.
+
+It works with Linux, macOS and BSD servers and changes nothing in your shell's configuration. After `sudo` or `su` the server does not let Tavrix see the folder, and inside `tmux`, `screen` or another `ssh` it sees only that program, so the panel stays where it was. If a server does not allow it at all, sync turns off for that tab.
+
+### Colors
+
+Click **Colors** under the terminal to choose your own colors; see [Settings](#settings).
+
 ### Split terminals
 
 ![Three terminals on one connection, side by side, with dividers you can drag](images/split-panes.jpg "Several terminals share one connection and can be resized")
@@ -155,7 +170,7 @@ The terminal behaves like your system's own: on a Mac <kbd>⌘C</kbd> copies and
 
 The panel on the left of a connected tab shows the server's files.
 
-- **Click a folder** to open it. **Double-click a file** to edit it.
+- **Click a folder** to open it; the terminal goes there too while [Folder sync](#folder-sync) is on. **Double-click a file** to edit it.
 - **Right-click** a file or folder for **Download…**, **Rename…**, **Permissions…** (octal, like `644` or `755`) and **Delete**. Deleting a folder asks first and removes everything inside it.
 - **Right-click the empty area**, or use the buttons at the top: **↑** parent folder, **⟳** refresh, **+ File**, **+ Folder**, **Upload**.
 - **Upload** by clicking *Upload*, or by **dragging files and folders from Finder (or File Explorer)** onto the panel. If a name already exists you are asked whether to replace it.
@@ -218,7 +233,8 @@ Open Settings with the **⚙** button in the sidebar, or <kbd>⌘,</kbd> (<kbd>C
 | Setting | Notes |
 |---|---|
 | **Font**, **Font size** | Any installed monospace font; 8 to 32 |
-| **Theme** | Tavrix Dark, Light, Solarized Dark, Dracula, Monokai |
+| **Theme** | Tavrix Dark, Light, Solarized Dark, Dracula, Monokai, Midnight Green |
+| **Colors** | Your own text, background, cursor, selection and the 16 program colors, on top of the theme. **↺** puts one back; choosing a theme clears them all |
 | **Scrollback lines** | 0 to 100,000 |
 | **Cursor**, **Cursor blinks** | Block, bar or underline |
 | **Copy on select** | Copies selected text automatically |

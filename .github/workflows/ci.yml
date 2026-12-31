@@ -26,5 +26,16 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - name: Build and run the app's tests
         run: npm test
+      - name: Folder sync against a real Linux SSH server
+        run: |
+          sudo apt-get install -y -q openssh-server >/dev/null
+          d=$(mktemp -d)
+          ssh-keygen -q -t ed25519 -N '' -f "$d/host"
+          ssh-keygen -q -t ed25519 -N '' -f "$d/key"
+          sudo mkdir -p /run/sshd
+          sudo /usr/sbin/sshd -f /dev/null -p 2299 -h "$d/host" -E "$d/log" \
+            -o ListenAddress=127.0.0.1 -o "AuthorizedKeysFile=$d/key.pub" -o StrictModes=no -o UsePAM=yes \
+            -o PasswordAuthentication=no -o Subsystem="sftp /usr/lib/openssh/sftp-server"
+          TAVRIX_TEST_SSH="127.0.0.1:2299:$USER:$d/key" node --test dist/main/foldersync.test.js || { sudo cat "$d/log"; exit 1; }
       - name: Test the website build
         run: npm run test:site

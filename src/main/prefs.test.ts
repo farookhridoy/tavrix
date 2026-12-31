@@ -45,3 +45,11 @@ test('session kind: only "sftp" is kept; everything else is a normal SSH session
   assert.equal(sanitizeKind('sftp'), 'sftp');
   for (const v of ['ssh', 'SFTP', 'ftp', '', null, undefined, 1, {}, ['sftp']]) assert.equal(sanitizeKind(v), undefined, String(v));
 });
+
+test('terminal colours: known names with #rrggbb values only; an empty set is kept so colours can be cleared', () => {
+  assert.deepEqual(sanitizeTerminal({ colors: { foreground: '#2FB879', brightBlue: '#6cb2f2', cursor: 'red', green: '#fff', nope: '#000000', background: 'url(x)' } }),
+    { colors: { foreground: '#2fb879', brightBlue: '#6cb2f2' } });
+  assert.deepEqual(sanitizeTerminal({ colors: {} }), { colors: {} });
+  for (const v of [undefined, null, 'red', ['#000000']]) assert.deepEqual(sanitizeTerminal({ colors: v }), {});
+  assert.deepEqual(DEFAULT_TERMINAL.colors, {});
+});

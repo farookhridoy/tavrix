@@ -46,7 +46,11 @@
 - [x] "Make executable" for files that start with `#!` but are not executable
 - [x] Refuses to open binary, non-UTF-8 or >5 MB files as text (saving would corrupt them)
 
-## v1.9.0 (current): paste, search and safer saving
+## v1.10.0 (current): colors and folder sync
+- [x] Custom terminal colors, globally and per session, with a preview; Midnight Green theme
+- [x] File panel and terminal stay in the same folder, with a switch under the terminal
+
+## v1.9.0: paste, search and safer saving
 - [x] Keystrokes and pastes sent immediately (TCP_NODELAY)
 - [x] Terminal scrollback search
 - [x] Saved tunnels that start with a session

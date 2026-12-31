@@ -9,6 +9,8 @@ import { randomUUID } from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import { Forwards } from './forwards';
 import { DEFAULT_CONNECTION } from './prefs';
+import { cdInput, LineTracker, PROBE_SCRIPT, shellState } from './foldersync';
+import type { CdResult, ShellState } from './foldersync';
 
 /** The private key is encrypted and needs a passphrase ('required'), or the one given did not decrypt it ('wrong'). */
 export class KeyPassphraseError extends Error {
@@ -295,10 +297,17 @@ function connectClient(
   });
 }
 
+/** How long the folder helper may take to answer before this server counts as not supporting it. */
+const PROBE_TIMEOUT_MS = 8000;
+
 export class Session {
   private client = new Client();
   private jumpClients: Client[] = [];
   private shells = new Map<string, ClientChannel>();
+  private lines = new Map<string, LineTracker>();
+  /** The invisible channel that looks up folders; opened on first use, null once this server turned out not to support it. */
+  private helper?: Promise<ClientChannel> | null;
+  private probeQueue: Promise<unknown> = Promise.resolve();
   private sftpHandle?: SFTPWrapper;
   private cancelled = false;
   readonly forwards = new Forwards(this.client);
@@ -355,12 +364,14 @@ export class Session {
         if (err) return reject(err);
         const id = randomUUID();
         this.shells.set(id, stream);
+        this.lines.set(id, new LineTracker());
         stream.on('error', () => {}); // the channel's 'close' event reports the end
         // A character can be split between two packets, so decode the stream as a whole, not packet by packet.
         const decoder = new StringDecoder('utf8');
         stream.on('data', (d: Buffer) => onData(id, decoder.write(d)));
         stream.on('close', () => {
           this.shells.delete(id);
+          this.lines.delete(id);
           onClose(id);
         });
         resolve(id);
@@ -373,7 +384,87 @@ export class Session {
   }
 
   write(shellId: string, data: string): void {
+    this.lines.get(shellId)?.feed(data);
     this.shells.get(shellId)?.write(data);
+  }
+
+  /** Whether a terminal is at its prompt, and in which folder. One question at a time. */
+  shellState(shellId: string): Promise<ShellState> {
+    const next = this.probeQueue.then(async (): Promise<ShellState> => {
+      const before = [...this.shells.keys()];
+      const index = before.indexOf(shellId);
+      if (index < 0) return { state: 'busy' };
+      const output = await this.probe();
+      if (output === null) return { state: 'unsupported' };
+      return shellState(output, index, before.length);
+    });
+    this.probeQueue = next.catch(() => {});
+    return next;
+  }
+
+  /** Type `cd` into a terminal, but only if it is waiting at an empty prompt. */
+  async changeDir(shellId: string, path: string): Promise<CdResult> {
+    const input = cdInput(path);
+    if (!input) return 'bad-path';
+    if (!this.lines.get(shellId)?.empty) return 'typing';
+    const s = await this.shellState(shellId);
+    if (s.state !== 'prompt') return s.state;
+    if (s.cwd === path) return 'same';
+    if (!this.lines.get(shellId)?.empty) return 'typing'; // something was typed while we were asking
+    this.write(shellId, input);
+    return 'ok';
+  }
+
+  private openHelper(): Promise<ClientChannel> {
+    return new Promise((resolve, reject) => {
+      this.client.exec('exec /bin/sh', (err, stream) => {
+        if (err) return reject(err);
+        stream.on('error', () => {});
+        stream.stderr.resume();
+        stream.write(PROBE_SCRIPT);
+        resolve(stream);
+      });
+    });
+  }
+
+  /** The probe's output, or null if this server cannot answer (no exec allowed, no usable `ps`, no reply). */
+  private async probe(): Promise<string | null> {
+    if (this.helper === null) return null;
+    let stream: ClientChannel | undefined;
+    try {
+      stream = await (this.helper ??= this.openHelper());
+      return await this.askHelper(stream);
+    } catch {
+      this.helper = null;
+      stream?.close();
+      return null;
+    }
+  }
+
+  private askHelper(stream: ClientChannel): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const token = randomUUID();
+      const decoder = new StringDecoder('utf8');
+      let output = '';
+      const finish = (err?: Error): void => {
+        clearTimeout(timer);
+        stream.off('data', onData);
+        stream.off('close', onClose);
+        if (err) reject(err);
+        else resolve(output);
+      };
+      const onClose = (): void => finish(new Error('The helper ended'));
+      const onData = (d: Buffer): void => {
+        output += decoder.write(d);
+        if (output.includes(`E ${token}\n`)) finish();
+        else if (output.length > 1_000_000) finish(new Error('Unexpected output'));
+      };
+      const timer = setTimeout(() => finish(new Error('No answer')), PROBE_TIMEOUT_MS);
+      stream.on('data', onData);
+      stream.on('close', onClose);
+      if (stream.destroyed || !stream.writable) return onClose();
+      stream.write(`tavrix_probe ${token}\n`);
+    });
   }
 
   resize(shellId: string, cols: number, rows: number): void {

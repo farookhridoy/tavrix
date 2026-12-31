@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0
+- **Your own terminal colors.** Settings (and each session's Terminal tab) now has color pickers for text, background, cursor, selection and the 16 colors used by programs such as `ls` and `git`, with a live preview. ↺ puts one color back; choosing a theme starts from that theme's colors. The **Colors** button under the terminal opens them.
+- New theme: **Midnight Green** (green text on dark navy).
+- **Folder sync.** Opening a folder in the file panel changes the terminal's folder, and `cd` in the terminal moves the file panel. With split terminals the panel follows the one you are using. Turn it on or off with **⇄ Folder sync** under the terminal; it is on by default and the choice is remembered.
+- Folder sync types `cd` only at an empty prompt: never into a running program or after a half-typed command. It does not change your shell's configuration; it asks the server's process list through a second channel on the same connection. It works with Linux, macOS and BSD servers. After `sudo` or `su`, or inside `tmux`, `screen` or another `ssh`, the panel cannot follow the terminal. If a server does not allow it, sync turns itself off for that tab and says so.
+
 ## 1.9.0
 - **Faster paste and typing over a network.** Keystrokes and pasted text are now sent at once (`TCP_NODELAY`, as OpenSSH does). Before, the end of a paste could wait for the server to acknowledge the part before it.
 - **Search the terminal scrollback**: **⌘F** on a Mac, **Ctrl+Shift+S** on Windows, or the **Find** button.
